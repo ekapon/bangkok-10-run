@@ -89,6 +89,13 @@ async function runDemo() {
     // 1 — Open page; wait for tiles + route geometry
     await page.goto(PAGE_URL, { waitUntil: 'load', timeout: 60_000 });
     await waitForMapReady(page);
+
+    // English UI for the whole walkthrough (default locale is Thai)
+    await page.locator(SELECTORS.langEn).click();
+    await page.waitForSelector(
+      '#sidebar .lang-switcher button[data-lang="en"].lang-btn--active',
+      { timeout: 5000 },
+    );
     await page.waitForTimeout(PAUSE.afterLoad);
 
     // Ensure risk buffers layer stays on for bypass visualization
@@ -109,10 +116,7 @@ async function runDemo() {
     await clickBypassZoom(page, SELECTORS.hudBobae, SELECTORS.sideBobae);
     await page.waitForTimeout(PAUSE.afterBobaeZoom);
 
-    // 5 — English UI + simulation play, then pause
-    await page.locator(SELECTORS.langEn).click();
-    await page.waitForTimeout(400);
-
+    // 5 — Simulation play, then pause
     await page.locator(SELECTORS.simPlay).click();
     await page.waitForSelector(`${SELECTORS.simPlayIcon}.fa-pause`, {
       timeout: 5000,

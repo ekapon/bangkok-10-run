@@ -42,6 +42,11 @@ test('record marathon planner demo', async ({ page }) => {
 
   await page.goto(PAGE_URL, { waitUntil: 'load', timeout: 60_000 });
   await waitForMap(page);
+
+  await page.locator(S.langEn).click();
+  await expect(
+    page.locator('#sidebar .lang-switcher button[data-lang="en"]'),
+  ).toHaveClass(/lang-btn--active/);
   await page.waitForTimeout(3000);
 
   await page.locator(S.modeAll).click();
@@ -52,9 +57,6 @@ test('record marathon planner demo', async ({ page }) => {
 
   await clickZoom(page, S.hudBobae, S.sideBobae);
   await page.waitForTimeout(4500);
-
-  await page.locator(S.langEn).click();
-  await page.waitForTimeout(400);
 
   await page.locator(S.simPlay).click();
   await expect(page.locator(`${S.simPlayIcon}.fa-pause`)).toBeVisible();
