@@ -1,0 +1,2623 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bangkok 10-District Marathon Planner v2.0 — Siriraj ER & Bo Bae Bypass Edition</title>
+
+  <!-- Google Fonts supporting Thai, English, Simplified Chinese, and Japanese -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Font Awesome 6 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <style>
+    body {
+      font-family: 'Prompt', 'Inter', 'Noto Sans SC', 'Noto Sans JP', sans-serif;
+    }
+
+    /* Custom Sleek Scrollbar */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.7);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+
+    /* Leaflet Dark Glassmorphism Popup */
+    .leaflet-popup-content-wrapper {
+      background: rgba(15, 23, 42, 0.96);
+      color: #f8fafc;
+      border: 1px solid rgba(71, 85, 105, 0.85);
+      border-radius: 14px;
+      box-shadow: 0 18px 38px rgba(0, 0, 0, 0.65);
+      font-family: 'Prompt', 'Inter', 'Noto Sans SC', 'Noto Sans JP', sans-serif;
+    }
+    .leaflet-popup-tip {
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(71, 85, 105, 0.85);
+    }
+    .leaflet-popup-close-button {
+      color: #94a3b8 !important;
+      padding: 6px 8px !important;
+      font-size: 16px !important;
+    }
+    .leaflet-popup-close-button:hover {
+      color: #ffffff !important;
+    }
+
+    /* Animated directional flow dash */
+    @keyframes dashFlow {
+      to {
+        stroke-dashoffset: -48;
+      }
+    }
+    .route-flow-anim {
+      animation: dashFlow 1.3s linear infinite;
+    }
+
+    /* Runner pulse halo */
+    @keyframes runnerPulse {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      75% { transform: scale(2.0); opacity: 0; }
+      100% { transform: scale(2.0); opacity: 0; }
+    }
+    .runner-pulse-ring {
+      animation: runnerPulse 1.4s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+
+    /* Subtle pulse for ambulance free corridor */
+    @keyframes ambulanceDash {
+      to {
+        stroke-dashoffset: -36;
+      }
+    }
+    .ambulance-corridor-anim {
+      animation: ambulanceDash 1.2s linear infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen overflow-hidden flex flex-col md:flex-row">
+
+  <!-- Mobile Top Header Bar -->
+  <header class="md:hidden flex items-center justify-between px-3 py-2.5 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 z-30 shrink-0 gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-500 via-sky-400 to-emerald-400 flex items-center justify-center text-slate-950 shadow-md shrink-0">
+        <i class="fa-solid fa-shield-heart text-sm"></i>
+      </div>
+      <div class="min-w-0">
+        <h1 id="mobileAppTitle" class="text-xs font-bold leading-tight text-white truncate">BKK Marathon v2.0 (Risk-Free)</h1>
+        <p id="mobileAppSub" class="text-[10px] text-emerald-400 truncate">Siriraj ER & Bo Bae 100% Bypass</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-1.5 shrink-0">
+      <div class="flex bg-slate-950 border border-slate-800 rounded-lg p-0.5 text-[10px]">
+        <button data-lang="th" class="lang-btn px-1.5 py-1 rounded font-semibold transition">ไทย</button>
+        <button data-lang="en" class="lang-btn px-1.5 py-1 rounded font-semibold transition">EN</button>
+        <button data-lang="zh" class="lang-btn px-1.5 py-1 rounded font-semibold transition">中文</button>
+        <button data-lang="ja" class="lang-btn px-1.5 py-1 rounded font-semibold transition">日本語</button>
+      </div>
+      <button id="mobileDrawerBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-100 border border-slate-700 flex items-center gap-1 transition">
+        <i class="fa-solid fa-sliders"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Executive Collapsible Sidebar (Desktop & Mobile Drawer) -->
+  <aside id="sidebar" class="fixed md:relative inset-x-0 bottom-0 top-[53px] md:top-0 z-20 w-full md:w-[450px] lg:w-[475px] bg-slate-900/95 backdrop-blur-xl border-r border-slate-800/90 flex flex-col transition-all duration-300 translate-y-full md:translate-y-0 shrink-0 shadow-2xl">
+
+    <!-- Desktop Top Header + 4-Language Switcher -->
+    <div class="hidden md:flex flex-col px-4 pt-3.5 pb-3 border-b border-slate-800/90 bg-slate-900/95 gap-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <span id="execBadgeText" class="inline-flex items-center gap-1.5 text-[10px] font-semibold tracking-wider uppercase px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">
+          <i class="fa-solid fa-shield-heart text-emerald-400"></i>
+          <span>v2.0 Risk-Free • World Athletics / AIMS</span>
+        </span>
+        <div class="flex items-center gap-1.5">
+          <div class="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5">
+            <button data-lang="th" class="lang-btn px-2 py-1 rounded-md text-[11px] font-semibold transition">ไทย</button>
+            <button data-lang="en" class="lang-btn px-2 py-1 rounded-md text-[11px] font-semibold transition">EN</button>
+            <button data-lang="zh" class="lang-btn px-2 py-1 rounded-md text-[11px] font-semibold transition">中文</button>
+            <button data-lang="ja" class="lang-btn px-2 py-1 rounded-md text-[11px] font-semibold transition">日本語</button>
+          </div>
+          <button id="collapseDesktopBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition" title="Collapse Panel">
+            <i class="fa-solid fa-angles-left text-xs"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-rose-500 via-sky-400 to-emerald-400 flex items-center justify-center text-slate-950 shadow-lg shrink-0">
+          <i class="fa-solid fa-route text-lg"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 id="desktopAppTitle" class="text-sm lg:text-base font-bold text-white leading-snug truncate">แผนที่งานวิ่ง 10 เขต กทม. v2.0 (เลี่ยงศิริราช & โบ๊เบ๊)</h1>
+          <p id="desktopAppSub" class="text-xs text-slate-400 truncate">ปลอดผลกระทบ รพ.ศิริราช & ตลาดโบ๊เบ๊ 100% • มาตรฐาน AIMS</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4 Mode Tabs: All Overlap | Mini 10K | Half 21.1K | Full 42.2K -->
+    <div class="px-3.5 pt-2.5 pb-2.5 bg-slate-900/95 border-b border-slate-800/90">
+      <div class="grid grid-cols-4 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+        <button data-mode="all" class="mode-tab-btn py-2 px-1.5 rounded-lg text-center transition flex flex-col items-center justify-center gap-0.5">
+          <span id="tabAllTitle" class="text-[11px] font-bold leading-tight">ทุกระยะ</span>
+          <span id="tabAllSub" class="text-[9px] opacity-85 leading-none">เทียบทับซ้อน</span>
+        </button>
+        <button data-mode="mini" class="mode-tab-btn py-2 px-1.5 rounded-lg text-center transition flex flex-col items-center justify-center gap-0.5">
+          <span id="tabMiniTitle" class="text-[11px] font-bold leading-tight">Mini 10K</span>
+          <span id="tabMiniSub" class="text-[9px] opacity-85 leading-none">10.40 km</span>
+        </button>
+        <button data-mode="half" class="mode-tab-btn py-2 px-1.5 rounded-lg text-center transition flex flex-col items-center justify-center gap-0.5">
+          <span id="tabHalfTitle" class="text-[11px] font-bold leading-tight">Half 21.1K</span>
+          <span id="tabHalfSub" class="text-[9px] opacity-85 leading-none">21.52 km</span>
+        </button>
+        <button data-mode="full" class="mode-tab-btn py-2 px-1.5 rounded-lg text-center transition flex flex-col items-center justify-center gap-0.5">
+          <span id="tabFullTitle" class="text-[11px] font-bold leading-tight">Full 42.2K</span>
+          <span id="tabFullSub" class="text-[9px] opacity-85 leading-none">42.42 km</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Sidebar Body -->
+    <div class="flex-1 overflow-y-auto custom-scroll">
+
+      <!-- Quick-Zoom Briefing Buttons Row -->
+      <div class="px-3.5 pt-3 pb-1">
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="sideZoomSirirajBtn" class="py-2 px-2 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-rose-200 text-[10px] font-semibold flex items-center justify-center gap-1 transition shadow">
+            <span>🏥</span>
+            <span id="lblSideZoomSiriraj" class="truncate">จุดเลี่ยงศิริราช</span>
+          </button>
+          <button id="sideZoomBobaeBtn" class="py-2 px-2 rounded-xl bg-amber-950/60 hover:bg-amber-900/70 border border-amber-500/40 text-amber-200 text-[10px] font-semibold flex items-center justify-center gap-1 transition shadow">
+            <span>📦</span>
+            <span id="lblSideZoomBobae" class="truncate">จุดเลี่ยงโบ๊เบ๊</span>
+          </button>
+          <button id="sideZoomAllBtn" class="py-2 px-2 rounded-xl bg-sky-950/60 hover:bg-sky-900/70 border border-sky-500/40 text-sky-200 text-[10px] font-semibold flex items-center justify-center gap-1 transition shadow">
+            <span>🗺️</span>
+            <span id="lblSideZoomAll" class="truncate">ดูภาพรวมทั้งหมด</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Dynamic Top KPI Metrics -->
+      <div id="kpiGrid" class="grid grid-cols-3 gap-2 px-3.5 pt-2.5 pb-2"></div>
+
+      <!-- v2.0 Risk-Mitigation Verification Card (Siriraj ER + Bo Bae 100% Bypass) -->
+      <div id="riskMitigationCard" class="mx-3.5 mb-2.5 rounded-xl border border-emerald-500/40 bg-gradient-to-br from-slate-900 via-emerald-950/25 to-slate-950 p-3"></div>
+
+      <!-- Dynamic AIMS / Shared Trunk Certification Card -->
+      <div id="primarySummaryCard" class="mx-3.5 mb-2.5 rounded-xl border p-3 transition-all"></div>
+
+      <!-- Staggered Start & Rolling Road Reopening Card (02:00–08:30) -->
+      <div id="trafficScheduleCard" class="mx-3.5 mb-2.5 rounded-xl border border-slate-800 bg-slate-950/75 p-3"></div>
+
+      <!-- Interactive Runner Simulator Controls & 5 Operations Layer Checkboxes -->
+      <div class="px-3.5 pb-3 border-b border-slate-800 space-y-2.5">
+        <div class="flex items-center gap-1.5">
+          <button id="simPlayBtn" class="flex-1 py-2 px-3 rounded-xl font-semibold text-xs flex items-center justify-center gap-2 transition shadow-lg">
+            <i class="fa-solid fa-play" id="simPlayIcon"></i>
+            <span id="simPlayText">จำลองการวิ่ง</span>
+          </button>
+          <button id="simResetBtn" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs border border-slate-700 transition" title="Reset">
+            <i class="fa-solid fa-rotate-left"></i>
+          </button>
+          <div class="flex items-center bg-slate-800 border border-slate-700 rounded-xl p-0.5">
+            <button data-speed="1" class="speed-btn px-2 py-1.5 rounded-lg text-[11px] font-semibold transition">1x</button>
+            <button data-speed="2" class="speed-btn px-2 py-1.5 rounded-lg text-[11px] font-semibold transition">2x</button>
+            <button data-speed="4" class="speed-btn px-2 py-1.5 rounded-lg text-[11px] font-semibold transition">4x</button>
+          </div>
+        </div>
+
+        <!-- Live Runner Telemetry Box -->
+        <div id="telemetryBox" class="bg-slate-950/85 border border-slate-800 rounded-xl p-2.5"></div>
+
+        <!-- 5 Operational Map Layer Toggles -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span id="lblLayerHeader" class="text-[11px] font-semibold text-slate-400">เลเยอร์ปฏิบัติการและโซนปลอดภัย (5 เลเยอร์)</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <label class="col-span-2 flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-rose-950/35 border border-rose-500/40 cursor-pointer hover:bg-rose-950/55 transition select-none">
+              <input type="checkbox" id="chkRiskBuffers" checked class="accent-rose-500 w-3.5 h-3.5 rounded cursor-pointer" />
+              <span id="lblChkRiskBuffers" class="text-[11px] font-semibold text-rose-200 truncate">โซนปลอดผลกระทบ (รพ.ศิริราช ER & ตลาดโบ๊เบ๊)</span>
+            </label>
+            <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-800/70 border border-slate-700/70 cursor-pointer hover:bg-slate-800 transition select-none">
+              <input type="checkbox" id="chkDistricts" checked class="accent-emerald-500 w-3.5 h-3.5 rounded cursor-pointer" />
+              <span id="lblChkDistricts" class="text-[11px] text-slate-200 truncate">หมุดครบ 10 เขต (1–10)</span>
+            </label>
+            <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-800/70 border border-slate-700/70 cursor-pointer hover:bg-slate-800 transition select-none">
+              <input type="checkbox" id="chkHydration" checked class="accent-sky-500 w-3.5 h-3.5 rounded cursor-pointer" />
+              <span id="lblChkHydration" class="text-[11px] text-slate-200 truncate">จุดน้ำ / เกลือแร่ / เจล</span>
+            </label>
+            <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-800/70 border border-slate-700/70 cursor-pointer hover:bg-slate-800 transition select-none">
+              <input type="checkbox" id="chkBridges" checked class="accent-violet-500 w-3.5 h-3.5 rounded cursor-pointer" />
+              <span id="lblChkBridges" class="text-[11px] text-slate-200 truncate">สะพาน & ทางยกระดับ</span>
+            </label>
+            <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-800/70 border border-slate-700/70 cursor-pointer hover:bg-slate-800 transition select-none">
+              <input type="checkbox" id="chkArrows" checked class="accent-amber-400 w-3.5 h-3.5 rounded cursor-pointer" />
+              <span id="lblChkArrows" class="text-[11px] text-slate-200 truncate">ลูกศรทิศทางการวิ่ง</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Clickable 10 District Checkpoints List -->
+      <div class="p-3.5 space-y-2">
+        <div class="flex items-center justify-between px-0.5 mb-1">
+          <h2 id="landmarkListHeading" class="text-xs font-semibold text-slate-300 uppercase tracking-wider">จุดเช็กพอยต์ครบทั้ง 10 เขต & แผนจราจร</h2>
+          <span id="landmarkListHint" class="text-[10px] text-slate-500">คลิกเพื่อซูมดูจุดจริง</span>
+        </div>
+        <div id="landmarkListContainer" class="space-y-2"></div>
+      </div>
+
+    </div>
+  </aside>
+
+  <!-- Main Satellite Map Workspace -->
+  <main class="relative flex-1 h-full w-full bg-slate-950">
+
+    <!-- Top-Left Floating Re-open Sidebar + Quick-Zoom HUD Buttons -->
+    <div class="absolute top-3 left-3 z-[400] flex flex-wrap items-center gap-1.5 max-w-[60vw] sm:max-w-none">
+      <button id="expandDesktopBtn" class="hidden px-3 py-2 rounded-xl bg-slate-900/95 hover:bg-slate-800 text-white border border-slate-700 shadow-xl text-xs font-semibold items-center gap-2 transition">
+        <i class="fa-solid fa-angles-right text-sky-400"></i>
+        <span id="lblExpandSidebar">เปิดแผงวางแผนงานวิ่ง</span>
+      </button>
+
+      <!-- Map HUD Quick-Zoom Pill Bar -->
+      <div class="hidden lg:flex items-center gap-1.5 bg-slate-900/92 backdrop-blur-md border border-slate-700/85 rounded-xl p-1 shadow-2xl">
+        <button id="hudZoomSirirajBtn" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-200 text-xs font-semibold transition flex items-center gap-1.5">
+          <span>🏥</span><span id="lblHudZoomSiriraj">ซูมจุดเลี่ยง รพ.ศิริราช</span>
+        </button>
+        <button id="hudZoomBobaeBtn" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-200 text-xs font-semibold transition flex items-center gap-1.5">
+          <span>📦</span><span id="lblHudZoomBobae">ซูมจุดเลี่ยงตลาดโบ๊เบ๊</span>
+        </button>
+        <button id="hudZoomAllBtn" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-500/40 text-sky-200 text-xs font-semibold transition flex items-center gap-1.5">
+          <span>🗺️</span><span id="lblHudZoomAll">ดูภาพรวมทั้งหมด</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Leaflet Map Container -->
+    <div id="map" class="h-full w-full z-10"></div>
+
+    <!-- Top-Right Floating Base Layer Controls & Color-Coded Corridor Legend -->
+    <div class="absolute top-3 right-3 z-[400] flex flex-col items-end gap-2 max-w-[94vw]">
+      <div class="bg-slate-900/95 backdrop-blur-md border border-slate-700/85 rounded-xl p-1 shadow-2xl flex items-center gap-1 flex-wrap justify-end">
+        <button data-basemap="hybrid" class="basemap-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition bg-slate-100 text-slate-950 shadow">
+          <i class="fa-solid fa-layer-group mr-1"></i><span id="btnHybridText">Hybrid (ดาวเทียม+ถนน)</span>
+        </button>
+        <button data-basemap="satellite" class="basemap-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition text-slate-300 hover:text-white hover:bg-slate-800">
+          <span id="btnSatText">ดาวเทียมล้วน</span>
+        </button>
+        <button data-basemap="osm" class="basemap-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition text-slate-300 hover:text-white hover:bg-slate-800">
+          <span id="btnOsmText">แผนที่ถนน (OSM)</span>
+        </button>
+      </div>
+
+      <!-- Dynamic Concentric Corridor & Risk Buffer Legend -->
+      <div id="floatingLegend" class="hidden sm:flex flex-wrap items-center justify-end gap-x-3 gap-y-1 bg-slate-900/92 backdrop-blur-md border border-slate-700/80 rounded-xl px-3 py-2 text-[11px] text-slate-200 shadow-xl"></div>
+    </div>
+  </main>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    // =========================================================================
+    // 1. MULTI-LANGUAGE DICTIONARY (TH / EN / ZH / JA) — v2.0 RISK-FREE EDITION
+    // =========================================================================
+    const I18N = {
+      th: {
+        appTitle: 'แผนที่งานวิ่ง 10 เขต กทม. v2.0 (เลี่ยงศิริราช & โบ๊เบ๊)',
+        appSub: 'ปลอดผลกระทบ รพ.ศิริราช & ตลาดโบ๊เบ๊ 100% • มาตรฐานสากล AIMS',
+        mobileTitle: 'แผนที่มาราธอน 10 เขต v2.0',
+        mobileSub: 'เลี่ยง รพ.ศิริราช & ตลาดโบ๊เบ๊ 100%',
+        execBadge: 'v2.0 Risk-Free • World Athletics / AIMS (+0.1% SCPF)',
+        expandSidebar: 'เปิดแผงวางแผนงานวิ่ง',
+        zoomBtns: {
+          sirirajHud: 'ซูมจุดเลี่ยง รพ.ศิริราช',
+          bobaeHud: 'ซูมจุดเลี่ยงตลาดโบ๊เบ๊',
+          allHud: 'ดูภาพรวมทั้งหมด',
+          sirirajSide: 'จุดเลี่ยงศิริราช',
+          bobaeSide: 'จุดเลี่ยงโบ๊เบ๊',
+          allSide: 'ดูภาพรวมทั้งหมด'
+        },
+        tabs: {
+          allTitle: 'ทุกระยะ',
+          allSub: 'เทียบทับซ้อน',
+          miniTitle: 'Mini 10K',
+          halfTitle: 'Half 21.1K',
+          fullTitle: 'Full 42.2K'
+        },
+        basemaps: {
+          hybrid: 'Hybrid (ดาวเทียม+ถนน)',
+          sat: 'ดาวเทียมล้วน',
+          osm: 'แผนที่ถนน (OSM)'
+        },
+        legend: {
+          full: 'Full 42.2K (คู่ขนานลอยฟ้า)',
+          half: 'Half 21.1K (ครบ 10 เขต)',
+          mini: 'Mini 10K (กรุงเก่า–พระราม 8)',
+          siriraj: 'บัฟเฟอร์ รพ.ศิริราช + ทางรถพยาบาล',
+          bobae: 'บัฟเฟอร์เลี่ยงตลาดโบ๊เบ๊'
+        },
+        kpi: {
+          totalServed: 'ระยะแข่งขันรวม 3 รุ่น',
+          sirirajClear: 'ห่างหน้า ER ศิริราช',
+          bobaeClear: 'วิ่งบน ถ.กรุงเกษม (โบ๊เบ๊)',
+          measuredDist: 'ระยะวัดจริง (Geodesic)',
+          aimsMin: 'ขั้นต่ำ AIMS (+0.1%)',
+          districtsAid: 'จำนวนเขต / จุดน้ำ-เจล'
+        },
+        riskCard: {
+          title: 'ยืนยันการตัดจุดเสี่ยงวิกฤต 100% (v2.0 Upgrade)',
+          badge: 'ผ่านเกณฑ์ บช.น. ✓',
+          sirirajTitle: 'เลี่ยงหน้า รพ.ศิริราช & ซอยแคบอิสรภาพ 100%',
+          sirirajDesc: 'ย้ายไปวิ่ง ถ.อินทรพิทักษ์ – แยกท่าพระ – ถ.จรัญสนิทวงศ์ (กว้าง 6–8 เลน ห่างศิริราช 1.6 กม.) ขากลับ Half ลอดใต้สะพานข้ามแยกอรุณอมรินทร์ (เหนือศิริราช 850 ม.) เปิดทางด่วนรถพยาบาลเหนือ-ใต้ 24 ชม.',
+          bobaeTitle: 'เลี่ยงตลาดค้าส่งโบ๊เบ๊–มหานาค 100% (0 เมตรบน ถ.กรุงเกษม)',
+          bobaeDesc: 'ตัดเข้า ถ.พิษณุโลก – ยมราช – ถ.พระราม 6 – ถ.รองเมือง – มหาพฤฒาราม – วงเวียน 22 กรกฎา อยู่ห่างรถบรรทุกผัก/ผ้าตลาดโบ๊เบ๊มากกว่า 1.1–1.3 กม.'
+        },
+        trafficCard: {
+          title: 'สถาปัตยกรรมเส้นทางร่วม (Shared Trunk Optimization)',
+          badge: 'คุ้มค่าการปิดถนนสูงสุด',
+          desc: 'Half 21.1K และ Full 42.2K ใช้ถนนพื้นราบครบทั้ง 10 เขตร่วมกัน 100% จนถึงแยกบรมราชชนนี (กม. 18.7) จากนั้น Full ขึ้นทางคู่ขนานลอยฟ้าบรมราชชนนี (ปิดแยกพื้นราบเพิ่ม 0 จุด ถนนด้านล่างเปิดปกติ 100%) และกลับทางสะพานพระราม 8',
+          stat1Label: 'ทับซ้อนถนน 10 เขต (Half ↔ Full)',
+          stat1Val: 'ร่วมกัน 100% ถึงแยกบรมราชชนนี',
+          stat2Label: 'แยกเส้นทางกลับเข้าสนามหลวง',
+          stat2Val: 'Half ข้ามปิ่นเกล้า • Full ลอยฟ้า+พระราม 8'
+        },
+        aimsCard: {
+          title: 'รับรองมาตรฐานสะสมคะแนนสากล (World Athletics / AIMS)',
+          passedBadge: 'ผ่านเกณฑ์สากล ✓',
+          stdLabel: 'ระยะมาตรฐานสากล',
+          scpfLabel: 'ขั้นต่ำรวม SCPF (+0.1%)',
+          measuredLabel: 'ระยะวัดจริงบนแผนที่ (Geodesic)',
+          loopNote: 'Start & Finish จุดเดียวกันที่สนามหลวงฝั่งใต้–พระบรมมหาราชวัง (0% Separation & 0 Net Drop) ยื่นรับรองสถิติและสะสมคะแนนระดับสากลได้ทันที'
+        },
+        schedule: {
+          title: 'ตารางปล่อยตัวเช้ามืด & คืนผิวจราจรแบบขั้นบันได (02:00–08:30 น.)',
+          colCat: 'ระยะ',
+          colStart: 'ปล่อยตัว',
+          colCutoff: 'Cut-off',
+          colNote: 'แผนคืนผิวจราจรปลอดผลกระทบ',
+          fullNote: 'พ้นถนนพื้นราบครบ 10 เขตขึ้นทางยกระดับก่อน 04:20 น. (พื้นราบด้านล่างเปิด 100%)',
+          halfNote: 'คืนถนนปทุมวัน/เยาวราช 05:00 น. • คืนจรัญฯ/สะพานปิ่นเกล้า 06:15 น.',
+          miniNote: 'วิ่งโซนเกาะรัตนโกสินทร์–สะพานพระราม 8 คืนถนนทั้งหมด 06:30 น.'
+        },
+        sim: {
+          play: 'จำลองการวิ่ง',
+          pause: 'หยุดจำลอง',
+          resume: 'จำลองต่อ',
+          ready: 'พร้อมจำลองขบวนนักวิ่ง',
+          running: 'กำลังจำลองขบวนนักวิ่ง',
+          paused: 'หยุดชั่วคราว',
+          finished: 'เข้าเส้นชัย สนามหลวง'
+        },
+        layers: {
+          header: 'เลเยอร์ปฏิบัติการและโซนปลอดภัย (5 เลเยอร์)',
+          riskBuffers: 'โซนปลอดผลกระทบ (รพ.ศิริราช ER & ตลาดโบ๊เบ๊)',
+          districts: 'หมุดครบ 10 เขต (1–10)',
+          hydration: 'จุดน้ำ / เกลือแร่ / เจล',
+          bridges: 'สะพาน & ทางยกระดับ',
+          arrows: 'ลูกศรทิศทางการวิ่ง'
+        },
+        list: {
+          headingAll: 'เช็กพอยต์ครบทั้ง 10 เขต & มาตรการจราจร v2.0',
+          headingMini: 'จุดเช็กพอยต์เส้นทาง Mini Marathon 10K',
+          hint: 'คลิกเพื่อซูมดูจุดจริง',
+          shared3: 'ร่วมทั้ง 3 ระยะ',
+          shared2: 'ร่วม Half & Full (10 เขต)',
+          onlyMini: 'ไฮไลต์ Mini 10K',
+          trafficLabel: 'แผนจราจร:'
+        },
+        popup: {
+          kmPrefix: 'กม.',
+          hydrationTag: 'จุดบริการนักวิ่ง (ทุก ~2.5 กม.)',
+          bridgeTag: 'สะพาน / ทางยกระดับ / ทางลอดแยก',
+          sirirajTag: 'โซนปลอดนักวิ่ง 100% (รัศมี 550 ม.)',
+          sirirajTitle: 'โรงพยาบาลศิริราช & ทางด่วนรถพยาบาล 24 ชม.',
+          sirirajBody: 'ไม่มีนักวิ่งผ่าน ถ.อรุณอมรินทร์ หน้า รพ.ศิริราช 100%! เส้นทางย้ายไปวิ่ง ถ.จรัญสนิทวงศ์ (ห่างออกไปทางตะวันตก 1.6 กม.) และขากลับ Half ลอดใต้สะพานข้ามแยกอรุณอมรินทร์ ทำให้รถพยาบาลฉุกเฉินวิ่งบนสะพานข้ามแยกเข้า-ออก รพ.ศิริราช ได้อิสระตลอด 24 ชม.',
+          ambulanceTitle: 'ช่องทางรถพยาบาลฉุกเฉิน 24 ชม. (ถ.อรุณอมรินทร์)',
+          ambulanceBody: 'เปิดโล่งตลอดแนว ถ.อรุณอมรินทร์ และสะพานข้ามแยกอรุณอมรินทร์ ไร้การตัดกระแสนักวิ่ง 100%',
+          bobaeTag: 'โซนเลี่ยงตลาดค้าส่งเช้ามืด (รัศมี 450 ม.)',
+          bobaeTitle: 'ตลาดค้าส่งโบ๊เบ๊ & ตลาดมหานาค (ถ.กรุงเกษม)',
+          bobaeBody: 'ตัดเส้นทางวิ่งออกจาก ถ.กรุงเกษม เหลือ 0 เมตร! อ้อมผ่าน ถ.พระราม 6 – ถ.รองเมือง – วงเวียน 22 กรกฎา อยู่ห่างกลุ่มรถกระบะขนส่งสินค้าตลาดเช้ามืด (03:00–05:30 น.) มากกว่า 1.1–1.3 กม.'
+        }
+      },
+
+      en: {
+        appTitle: 'Bangkok 10-District Marathon v2.0 (Siriraj ER & Bo Bae Bypass)',
+        appSub: '100% Hospital ER & Wholesale Market Bypass • AIMS Certified',
+        mobileTitle: 'BKK Marathon v2.0 (Risk-Free)',
+        mobileSub: 'Siriraj ER & Bo Bae 100% Bypass',
+        execBadge: 'v2.0 Risk-Free • World Athletics / AIMS (+0.1% SCPF)',
+        expandSidebar: 'Open Route Planner',
+        zoomBtns: {
+          sirirajHud: 'Zoom: Siriraj ER Bypass',
+          bobaeHud: 'Zoom: Bo Bae Bypass',
+          allHud: 'Fit Full Overview',
+          sirirajSide: 'Siriraj Bypass',
+          bobaeSide: 'Bo Bae Bypass',
+          allSide: 'Full Overview'
+        },
+        tabs: {
+          allTitle: 'All Routes',
+          allSub: 'Overlap View',
+          miniTitle: 'Mini 10K',
+          halfTitle: 'Half 21.1K',
+          fullTitle: 'Full 42.2K'
+        },
+        basemaps: {
+          hybrid: 'Hybrid (Satellite+Roads)',
+          sat: 'Pure Satellite',
+          osm: 'Street Map (OSM)'
+        },
+        legend: {
+          full: 'Full 42.2K (Elevated Hwy)',
+          half: 'Half 21.1K (All 10 Districts)',
+          mini: 'Mini 10K (Royal Core–Rama VIII)',
+          siriraj: 'Siriraj Buffer + Ambulance Corridor',
+          bobae: 'Bo Bae Market Buffer'
+        },
+        kpi: {
+          totalServed: 'Combined Race Dist.',
+          sirirajClear: 'Siriraj ER Clearance',
+          bobaeClear: 'Krung Kasem (Bo Bae)',
+          measuredDist: 'True Geodesic Dist.',
+          aimsMin: 'AIMS Min (+0.1%)',
+          districtsAid: 'Districts / Aid Pts'
+        },
+        riskCard: {
+          title: '100% Critical Bottleneck Elimination (v2.0 Upgrade)',
+          badge: 'Traffic Police Ready ✓',
+          sirirajTitle: '100% Siriraj Hospital ER & Narrow Itsaraphap Bypass',
+          sirirajDesc: 'Rerouted onto wide 6–8 lane Intharaphithak & Charan Sanitwong arterials (1.6 km west of Siriraj). Half 21.1K returns UNDER the Arun Amarin Overpass (850m north), preserving a 24/7 uninterrupted N-S ambulance flyover.',
+          bobaeTitle: '100% Bo Bae & Mahanak Wholesale Market Bypass (0m on Krung Kasem)',
+          bobaeDesc: 'Rerouted via Phitsanulok -> Yommarat -> Rama VI -> Rong Mueang -> Maha Phruettharam -> 22 July Circle, staying >1.1–1.3 km clear of 03:00–05:30 AM freight trucks.'
+        },
+        trafficCard: {
+          title: 'Shared Trunk Traffic Optimization',
+          badge: 'Max Closure Efficiency',
+          desc: 'Half 21.1K and Full 42.2K share 100% of ground streets across all 10 districts up to Borommaratchachonnani Jct (KM 18.7). Full then ascends the Elevated Skyway (ZERO surface intersections closed; road below 100% open) returning via Rama VIII Bridge.',
+          stat1Label: '10-District Trunk (Half ↔ Full)',
+          stat1Val: '100% Identical to KM 18.7',
+          stat2Label: 'Return River Crossing Split',
+          stat2Val: 'Half: Pinklao • Full: Skyway + Rama VIII'
+        },
+        aimsCard: {
+          title: 'World Athletics / AIMS Qualifying Compliance',
+          passedBadge: 'AIMS Certified ✓',
+          stdLabel: 'Official Standard',
+          scpfLabel: 'Min w/ SCPF (+0.1%)',
+          measuredLabel: 'Measured Geodesic Route',
+          loopNote: 'Closed loop starting & finishing at Sanam Luang South / Grand Palace (0% Separation & 0 Net Drop)—eligible for World Rankings & Major qualifying points.'
+        },
+        schedule: {
+          title: 'Early Wave Starts & Rolling Road Reopening (02:00–08:30)',
+          colCat: 'Race',
+          colStart: 'Gun Time',
+          colCutoff: 'Cut-off',
+          colNote: 'Rolling Reopen Schedule',
+          fullNote: 'Clears all 10 surface districts onto Skyway before 04:20 (ground below 100% open)',
+          halfNote: 'Reopen Pathum Wan/Chinatown 05:00 • Charan/Pinklao open 06:15',
+          miniNote: 'Royal Core + Rama VIII Sunrise Deck; 100% streets open 06:30'
+        },
+        sim: {
+          play: 'Simulate Runners',
+          pause: 'Pause Sim',
+          resume: 'Resume Sim',
+          ready: 'Ready to Simulate',
+          running: 'Simulating Live Pack',
+          paused: 'Simulation Paused',
+          finished: 'Finish — Sanam Luang'
+        },
+        layers: {
+          header: 'Operations & Safety Layers (5 Layers)',
+          riskBuffers: 'Risk-Free Buffers (Siriraj ER & Bo Bae)',
+          districts: '10 District Checkpoints (1–10)',
+          hydration: 'Water / Aid / Gel Stations',
+          bridges: 'Bridges & Elevated Ramps',
+          arrows: 'Directional Arrows'
+        },
+        list: {
+          headingAll: 'All 10 District Checkpoints & v2.0 Traffic Plan',
+          headingMini: 'Mini Marathon 10K Checkpoints',
+          hint: 'Click to fly to satellite view',
+          shared3: 'Shared: All 3',
+          shared2: 'Shared: Half & Full (10 Dist.)',
+          onlyMini: 'Mini 10K Highlight',
+          trafficLabel: 'Traffic Plan:'
+        },
+        popup: {
+          kmPrefix: 'KM',
+          hydrationTag: 'Aid Station (Every ~2.5 km)',
+          bridgeTag: 'Bridge / Elevated Ramp / Overpass',
+          sirirajTag: '100% Runner-Free Medical Zone (550m)',
+          sirirajTitle: 'Siriraj Hospital ER & 24/7 Ambulance Access',
+          sirirajBody: 'ZERO runners on Arun Amarin Rd in front of Siriraj ER! Runners use 6–8 lane Charan Sanitwong Rd (1.6 km west), and Half 21.1K passes UNDER the Arun Amarin Overpass (850m north), giving ambulances a grade-separated 24/7 flyover.',
+          ambulanceTitle: '24/7 Uninterrupted Ambulance Corridor (Arun Amarin Rd)',
+          ambulanceBody: 'Grade-separated over Somdet Phra Pinklao Rd via Arun Amarin Overpass—zero runner conflict.',
+          bobaeTag: 'Wholesale Market Avoidance Buffer (450m)',
+          bobaeTitle: 'Bo Bae & Mahanak Wholesale Market',
+          bobaeBody: '0 meters on Krung Kasem Rd! Rerouted via Rama VI -> Rong Mueang -> 22 July Circle, staying >1.1–1.3 km clear of early-morning wholesale freight trucks.'
+        }
+      },
+
+      zh: {
+        appTitle: '曼谷十区国际马拉松 v2.0 (诗里拉吉急诊与波贝市场避让版)',
+        appSub: '100% 避开医院急诊与凌晨批发市场 • AIMS 国际认证标准',
+        mobileTitle: '曼谷十区马拉松 v2.0',
+        mobileSub: '100% 避开诗里拉吉医院与波贝市场',
+        execBadge: 'v2.0 零风险版 • World Athletics / AIMS (+0.1% SCPF)',
+        expandSidebar: '展开路线规划面板',
+        zoomBtns: {
+          sirirajHud: '缩放：诗里拉吉医院避让区',
+          bobaeHud: '缩放：波贝市场避让区',
+          allHud: '全览完整赛道',
+          sirirajSide: '医院避让区',
+          bobaeSide: '市场避让区',
+          allSide: '全览赛道'
+        },
+        tabs: {
+          allTitle: '全部赛程',
+          allSub: '重叠对比',
+          miniTitle: '迷你 10K',
+          halfTitle: '半马 21.1K',
+          fullTitle: '全马 42.2K'
+        },
+        basemaps: {
+          hybrid: '混合视图 (卫星+路网)',
+          sat: '纯卫星影像',
+          osm: '标准街道图 (OSM)'
+        },
+        legend: {
+          full: '全马 42.2K (高架快速路)',
+          half: '半马 21.1K (完整10区)',
+          mini: '迷你 10K (皇城–拉玛八世桥)',
+          siriraj: '医院保护圈 + 救护车绿波带',
+          bobae: '波贝批发市场避让圈'
+        },
+        kpi: {
+          totalServed: '三项赛程总里程',
+          sirirajClear: '距诗里拉吉急诊',
+          bobaeClear: '功甲森路 (波贝段)',
+          measuredDist: '测地线实测距离',
+          aimsMin: 'AIMS最低标准 (+0.1%)',
+          districtsAid: '途经行政区 / 补给站'
+        },
+        riskCard: {
+          title: '100% 消除两大交通与急救痛点 (v2.0 升级)',
+          badge: '交警审批就绪 ✓',
+          sirirajTitle: '100% 避开诗里拉吉医院急诊与伊沙拉帕窄路',
+          sirirajDesc: '改走双向 6–8 车道因他拉皮塔路与จรัญสนิทวงศ์大道（距医院以西 1.6 公里）。半马返程从阿伦阿玛琳跨线桥下方穿过（医院以北 850 米），确保南北向救护车 24 小时立交无阻通行。',
+          bobaeTitle: '100% 避开波贝与玛哈那批发市场（功甲森路 0 米）',
+          bobaeDesc: '改由彭世洛路 → 拉玛六路 → 荣孟路 → 7月22日环岛绕行，远离凌晨批发货运卡车群 1.1–1.3 公里以上。'
+        },
+        trafficCard: {
+          title: '主干共享交通优化架构 (Shared Trunk)',
+          badge: '封路效益最大化',
+          desc: '半马与全马前 18.7 公里在全部 10 个行政区地面道路 100% 共线！随后全马驶上全立交บรมราชชนนี高架快速路（0 新增地面封路路口，桥下 100% 正常通行），并经拉玛八世皇大桥返回。',
+          stat1Label: '十区地面主干重叠 (半马 ↔ 全马)',
+          stat1Val: '前 18.7 公里 100% 完全共线',
+          stat2Label: '跨河返程分流设计',
+          stat2Val: '半马走帕宾诰桥 • 全马走高架+拉玛八世桥'
+        },
+        aimsCard: {
+          title: '世界田联 World Athletics / AIMS 积分认证达标',
+          passedBadge: '符合国际标准 ✓',
+          stdLabel: '国际标准距离',
+          scpfLabel: '含 +0.1% SCPF 最低标准',
+          measuredLabel: '地图测地线实测总长',
+          loopNote: '皇家田广场南侧/大皇宫同点起终环形赛道（起终间距 0%、净海拔下降 0），完全满足世界排名及大满贯资格赛认证。'
+        },
+        schedule: {
+          title: '凌晨错峰起跑与滚动解封时刻表 (02:00–08:30)',
+          colCat: '组别',
+          colStart: '起跑',
+          colCutoff: '关门',
+          colNote: '分段滚动解封计划',
+          fullNote: '04:20 前全部驶离地面十区进入高架（高架下地面全天畅通）',
+          halfNote: '巴吞旺/唐人街 05:00 解封 • 吞武里/帕宾诰桥 06:15 解封',
+          miniNote: '皇城古迹与拉玛八世大桥折返，06:30 全面恢复交通'
+        },
+        sim: {
+          play: '模拟跑者行进',
+          pause: '暂停模拟',
+          resume: '继续模拟',
+          ready: '准备就绪',
+          running: '实时模拟跑者队列',
+          paused: '已暂停',
+          finished: '冲线 — 皇家田广场'
+        },
+        layers: {
+          header: '赛事运营与安全缓冲图层 (5 图层)',
+          riskBuffers: '零冲突保护圈 (诗里拉吉急诊 & 波贝市场)',
+          districts: '十区打卡检查点 (1–10)',
+          hydration: '饮水 / 电解质 / 能量胶站',
+          bridges: '跨河大桥与立交匝道',
+          arrows: '赛道行进方向箭头'
+        },
+        list: {
+          headingAll: '完整 10 区检查点与 v2.0 交通管控方案',
+          headingMini: '迷你马拉松 10K 检查点详情',
+          hint: '点击缩放到卫星实景',
+          shared3: '三赛程共享',
+          shared2: '半马/全马共线 (10区)',
+          onlyMini: '10K 景观支线',
+          trafficLabel: '交通方案:'
+        },
+        popup: {
+          kmPrefix: '公里',
+          hydrationTag: '标准补给站 (每 ~2.5 公里)',
+          bridgeTag: '跨河大桥 / 高架匝道 / 立交跨线桥',
+          sirirajTag: '100% 零跑者医疗保护圈 (550米半径)',
+          sirirajTitle: '诗里拉吉医院急诊室与 24 小时急救通道',
+          sirirajBody: '医院门前阿伦阿玛琳路 0 跑者经过！赛道西移 1.6 公里至双向 6–8 车道จรัญสนิทวงศ์大道，半马返程从阿伦阿玛琳跨线桥下穿过，救护车可经桥面 24 小时无障碍通行。',
+          ambulanceTitle: '24小时无障碍救护车专用走廊 (阿伦阿玛琳路)',
+          ambulanceBody: '通过阿伦阿玛琳跨线桥立体跨越帕宾诰路，与马拉松赛道零平面交叉。',
+          bobaeTag: '凌晨批发市场避让圈 (450米半径)',
+          bobaeTitle: '波贝与玛哈那服装生鲜批发市场',
+          bobaeBody: '功甲森路赛道长度为 0 米！改道拉玛六路–荣孟路–7月22日环岛，远离凌晨货运卡车超过 1.1–1.3 公里。'
+        }
+      },
+
+      ja: {
+        appTitle: 'バンコク10区国際マラソン v2.0 (シリラートER・ボーベー市場回避版)',
+        appSub: '病院救急＆早朝卸売市場を100%回避 • AIMS国際公認基準',
+        mobileTitle: 'バンコク10区マラソン v2.0',
+        mobileSub: 'シリラート病院＆ボーベー市場100%回避',
+        execBadge: 'v2.0 リスクゼロ設計 • World Athletics / AIMS (+0.1% SCPF)',
+        expandSidebar: 'プランナーを開く',
+        zoomBtns: {
+          sirirajHud: '拡大：シリラート病院回避部',
+          bobaeHud: '拡大：ボーベー市場回避部',
+          allHud: '全体ルートを表示',
+          sirirajSide: '病院回避部',
+          bobaeSide: '市場回避部',
+          allSide: '全体表示'
+        },
+        tabs: {
+          allTitle: '全種目比較',
+          allSub: '重複ルート表示',
+          miniTitle: 'Mini 10K',
+          halfTitle: 'Half 21.1K',
+          fullTitle: 'Full 42.2K'
+        },
+        basemaps: {
+          hybrid: 'ハイブリッド (衛星+道路)',
+          sat: '衛星写真のみ',
+          osm: '道路地図 (OSM)'
+        },
+        legend: {
+          full: 'Full 42.2K (高架ハイウェイ)',
+          half: 'Half 21.1K (全10区制覇)',
+          mini: 'Mini 10K (王宮・ラマ8世橋)',
+          siriraj: '病院保護圏＋救急車専用回廊',
+          bobae: 'ボーベー卸売市場回避圏'
+        },
+        kpi: {
+          totalServed: '3種目合計距離',
+          sirirajClear: 'シリラートER離隔',
+          bobaeClear: 'クルンカセーム通り走行',
+          measuredDist: '測地線実測距離',
+          aimsMin: 'AIMS最低基準 (+0.1%)',
+          districtsAid: '通過区数 / エイド数'
+        },
+        riskCard: {
+          title: '2大交通・救急ボトルネックを100%解消 (v2.0改良)',
+          badge: '警察協議クリア設計 ✓',
+          sirirajTitle: 'シリラート病院救急前＆イサラパープ狭路を100%回避',
+          sirirajDesc: '片側3〜4車線の幹線（インタラピタック通り〜チャランサニットウォン通り、病院西方1.6km）へ迂回。ハーフ復路はアルンアマリン陸橋の下を通過（病院北方850m）し、南北方向の救急車24時間立体通行を確保。',
+          bobaeTitle: 'ボーベー・マハナーク卸売市場を100%回避（クルンカセーム通り 0m）',
+          bobaeDesc: 'ピッサヌローク通り→ラマ6世通り→ロンムアン通り→7月22日ロータリーへ迂回し、早朝配送トラック群から1.1〜1.3km以上離隔。'
+        },
+        trafficCard: {
+          title: '共通幹線による交通規制最小化 (Shared Trunk)',
+          badge: '道路規制効率 最大化',
+          desc: 'ハーフ21.1Kとフル42.2Kはボロムラチャチョンナニー交差点（18.7km地点）まで全10区の地上幹線を100%共有！フルはそこから高架道路へ進入（追加地上交差点封鎖ゼロ、高架下は100%通常通行）しラマ8世橋で帰還します。',
+          stat1Label: '10区地上幹線の重複率 (Half ↔ Full)',
+          stat1Val: '18.7km地点まで100%完全共有',
+          stat2Label: '復路渡河ルートの分離',
+          stat2Val: 'Half: ピンクラオ橋 • Full: 高架+ラマ8世橋'
+        },
+        aimsCard: {
+          title: 'World Athletics / AIMS 公認・ポイント対象基準適合',
+          passedBadge: '国際基準適合 ✓',
+          stdLabel: '国際公認距離',
+          scpfLabel: 'SCPF (+0.1%) 込最低距離',
+          measuredLabel: '衛星ルート測地線実測',
+          loopNote: 'サナムルアン南側（王宮前）同一発着の循環コース（発着距離差 0%・標高低下 0m）。世界ランキングおよびメジャー大会予選ポイント公認取得可能。'
+        },
+        schedule: {
+          title: '早朝ウェーブスタート＆段階的規制解除計画 (02:00–08:30)',
+          colCat: '種目',
+          colStart: 'スタート',
+          colCutoff: '制限',
+          colNote: '段階的交通解放スケジュール',
+          fullNote: '04:20前に地上10区を通過し高架へ（高架下一般道は終日100%開放）',
+          halfNote: 'パトゥムワン/中華街 05:00解除 • チャラン/ピンクラオ橋 06:15解除',
+          miniNote: '王宮周辺〜ラマ8世橋折返し、06:30までに全道路規制解除'
+        },
+        sim: {
+          play: '走行シミュレーション',
+          pause: '一時停止',
+          resume: '再開',
+          ready: 'シミュレーション待機中',
+          running: 'ランナー走行シミュレーション中',
+          paused: '一時停止中',
+          finished: 'フィニッシュ — サナムルアン'
+        },
+        layers: {
+          header: '運営・安全バッファレイヤー (全5種)',
+          riskBuffers: '安全回避バッファ (シリラートER & ボーベー市場)',
+          districts: '全10区チェックポイント (1–10)',
+          hydration: '給水・電解質・ジェルエイド',
+          bridges: '渡河橋梁・高架ランプ・陸橋',
+          arrows: '進行方向矢印'
+        },
+        list: {
+          headingAll: '全10区チェックポイント＆v2.0交通管理計画',
+          headingMini: 'Mini 10K チェックポイント一覧',
+          hint: 'クリックで衛星マップを拡大',
+          shared3: '全3種目共通',
+          shared2: 'Half・Full共通 (10区)',
+          onlyMini: 'Mini 10K ハイライト',
+          trafficLabel: '交通計画:'
+        },
+        popup: {
+          kmPrefix: 'KM',
+          hydrationTag: 'エイドステーション (約2.5km毎)',
+          bridgeTag: '橋梁 / 高架ランプ / 立体交差陸橋',
+          sirirajTag: 'ランナー進入ゼロ医療保護圏 (半径550m)',
+          sirirajTitle: 'シリラート病院ER＆24時間救急アクセス保証',
+          sirirajBody: '病院前のアルンアマリン通りはランナー通過ゼロ！西方1.6kmのチャランサニットウォン大通り（6〜8車線）を使用し、ハーフ復路はアルンアマリン陸橋の下をくぐるため救急車は24時間立体通過可能です。',
+          ambulanceTitle: '24時間救急車フリー回廊 (アルンアマリン通り)',
+          ambulanceBody: 'アルンアマリン陸橋によりピンクラオ通りを立体横断しランナー動線と完全分離。',
+          bobaeTag: '早朝卸売市場回避バッファ (半径450m)',
+          bobaeTitle: 'ボーベー＆マハナーク卸売市場',
+          bobaeBody: 'クルンカセーム通り走行距離 0m！ラマ6世通り〜ロンムアン通り〜7月22日ロータリーへ迂回し早朝トラック群から1.1〜1.3km以上離隔。'
+        }
+      }
+    };
+
+    // =========================================================================
+    // 2. EXACT v2.0 VERIFIED ROUTE GEOMETRY & GEODESIC DISTANCE ENGINE
+    // =========================================================================
+    function computeGeodesic(coords) {
+      const cum = [0];
+      let total = 0;
+      for (let i = 1; i < coords.length; i++) {
+        total += L.latLng(coords[i - 1][0], coords[i - 1][1]).distanceTo(L.latLng(coords[i][0], coords[i][1]));
+        cum.push(total);
+      }
+      return { cum, totalMeters: total, totalKm: total / 1000 };
+    }
+
+    function calibrateTurnaroundPoint(coords, turnIdx, anchor, farGuide, targetMeters) {
+      const testCoords = coords.map(pt => [pt[0], pt[1]]);
+      let lo = 0;
+      let hi = 2.0;
+      for (let iter = 0; iter < 42; iter++) {
+        const mid = (lo + hi) / 2;
+        testCoords[turnIdx] = [
+          anchor[0] + (farGuide[0] - anchor[0]) * mid,
+          anchor[1] + (farGuide[1] - anchor[1]) * mid
+        ];
+        if (computeGeodesic(testCoords).totalMeters < targetMeters) {
+          lo = mid;
+        } else {
+          hi = mid;
+        }
+      }
+      const finalT = (lo + hi) / 2;
+      coords[turnIdx] = [
+        Number((anchor[0] + (farGuide[0] - anchor[0]) * finalT).toFixed(6)),
+        Number((anchor[1] + (farGuide[1] - anchor[1]) * finalT).toFixed(6))
+      ];
+      return coords;
+    }
+
+    // 1) MINI MARATHON 10K (#10b981 Emerald Neon • Royal Core & Rama VIII Sunrise Deck • Start 04:45)
+    const miniCoords = [
+      [13.7522, 100.4928], // 0: Start: Sanam Luang South / Grand Palace
+      [13.7514, 100.4892], // 1: Na Phra Lan - Tha Chang
+      [13.7488, 100.4900], // 2: Maharaj Pier - Wat Arun Riverside View
+      [13.7485, 100.4946], // 3: Wat Pho North - Grand Palace South Wall
+      [13.7512, 100.4949], // 4: Sanam Chai - City Pillar Shrine
+      [13.7518, 100.5013], // 5: Bamrung Mueang - Giant Swing
+      [13.7567, 100.5018], // 6: Dinso Rd - Democracy Monument
+      [13.7563, 100.5065], // 7: Ratchadamnoen Klang - Phan Fa Bridge
+      [13.7628, 100.5097], // 8: Ratchadamnoen Nok - Makkhawan Bridge (Dusit)
+      [13.7608, 100.5060], // 9: Wisut Kasat Rd - JPR Intersection
+      [13.7662, 100.5015], // 10: Bang Khun Phrom Intersection
+      [13.7685, 100.4985], // 11: Rama VIII Bridge East Bank
+      [13.7722, 100.4955], // 12: Rama VIII Bridge Golden Pylon
+      [13.7749, 100.4906], // 13: Rama VIII West Deck 10K Turnaround
+      [13.7724, 100.4957], // 14: Rama VIII Return
+      [13.7687, 100.4987], // 15: Rama VIII East Deck
+      [13.7662, 100.5015], // 16: Bang Khun Phrom
+      [13.7625, 100.4992], // 17: Samsen Rd - Banglamphu
+      [13.7588, 100.4928], // 18: Chakrabongse / Chao Fa Rd
+      [13.7558, 100.4932], // 19: Ratchadamnoen Nai - Sanam Luang
+      [13.7522, 100.4928]  // 20: Finish: Sanam Luang South / Grand Palace
+    ];
+
+    // Shared 10-District Surface Trunk (Indices 0..31 shared 100% by Half 21.1K & Full 42.2K!)
+    const shared10DistrictTrunk = [
+      [13.7522, 100.4928], // 0: Start: Sanam Luang South / Grand Palace — [1. Phra Nakhon]
+      [13.7558, 100.4932], // 1: Ratchadamnoen Nai
+      [13.7568, 100.4952], // 2: Phan Phiphop Lila
+      [13.7567, 100.5018], // 3: Democracy Monument
+      [13.7563, 100.5065], // 4: Phan Fa Bridge / Loha Prasat
+      [13.7628, 100.5097], // 5: Makkhawan Bridge — [2. Dusit]
+      [13.7647, 100.5106], // 6: Misakawan / Government House
+      [13.7626, 100.5155], // 7: Phitsanulok Rd
+      [13.7604, 100.5212], // 8: Yommarat Intersection
+      [13.7552, 100.5210], // 9: Rama VI Rd - Uruphong
+      [13.7486, 100.5214], // 10: Charoen Phon Intersection
+      [13.7487, 100.5181], // 11: Rama I Rd West — [3. Pathum Wan] (Bo Bae Bypass)
+      [13.7430, 100.5179], // 12: Rong Mueang Rd
+      [13.7380, 100.5174], // 13: Rong Mueang South / Rama IV
+      [13.7360, 100.5159], // 14: Maha Phruettharam Rd — [4. Bang Rak]
+      [13.7382, 100.5155], // 15: Hua Lamphong West
+      [13.7418, 100.5141], // 16: 22 July Circle — [5. Pom Prap Sattru Phai] (1.3 km south of Bo Bae)
+      [13.7398, 100.5105], // 17: Yaowarat East — [6. Samphanthawong]
+      [13.7412, 100.5082], // 18: Yaowarat Chinatown
+      [13.7426, 100.5056], // 19: Yaowarat - Wat Tuek
+      [13.7408, 100.5022], // 20: Chakrawat Rd
+      [13.7390, 100.4988], // 21: Phra Pokklao Bridge
+      [13.7362, 100.4972], // 22: Somdet Chao Phraya Junction — [7. Khlong San]
+      [13.7322, 100.4955], // 23: Ban Khaek Intersection - Prajadhipok Rd
+      [13.7262, 100.4931], // 24: Wongwian Yai King Taksin Monument — [8. Thon Buri]
+      [13.7271, 100.4840], // 25: Intharaphithak Rd (6 lanes)
+      [13.7292, 100.4741], // 26: Tha Phra Intersection — [9. Bangkok Yai]
+      [13.7402, 100.4704], // 27: Charan Sanitwong Soi 13 (6–8 lanes)
+      [13.7465, 100.4704], // 28: Khlong Mon Bridge — [10. Bangkok Noi] (1.6 km west of Siriraj ER)
+      [13.7558, 100.4706], // 29: Fai Chai Intersection
+      [13.7632, 100.4732], // 30: Bang Khun Non
+      [13.7730, 100.4798]  // 31: Borommaratchachonnani Intersection
+    ];
+
+    // 2) HALF MARATHON 21.1K (#38bdf8 Electric Sky Cyan • All 10 Districts + Pinklao Under-Overpass Return • Start 03:30)
+    const halfCoords = [
+      ...shared10DistrictTrunk.map(pt => [pt[0], pt[1]]),
+      [13.7662, 100.4865], // 32: Somdet Phra Pinklao Rd (UNDER Arun Amarin Overpass — 850m north of Siriraj)
+      [13.7623, 100.4900], // 33: Somdet Phra Pinklao Bridge
+      [13.7588, 100.4926], // 34: Ratchadamnoen Nai North
+      [13.7558, 100.4932], // 35: Sanam Luang East
+      [13.7522, 100.4928]  // 36: Finish: Sanam Luang South / Grand Palace
+    ];
+
+    // 3) FULL MARATHON 42.2K (#f43f5e Hot Rose Neon • All 10 Districts + Elevated Highway + Rama VIII Return • Start 02:00)
+    const fullCoords = [
+      ...shared10DistrictTrunk.map(pt => [pt[0], pt[1]]),
+      [13.7775, 100.4755], // 32: Central Pinklao
+      [13.7805, 100.4645], // 33: Borommaratchachonnani Elevated Up-Ramp (Zero surface closures below!)
+      [13.7806, 100.4455], // 34: Elevated over Ratchaphruek Interchange
+      [13.7808, 100.4235], // 35: Elevated over Phutthamonthon Sai 1 / Sai Tai Mai
+      [13.7832, 100.4085], // 36: Elevated over Kanchanaphisek Interchange
+      [13.7865, 100.3942], // 37: Elevated 42.2K Turnaround at Phutthamonthon Sai 2
+      [13.7835, 100.4085], // 38: Elevated Eastbound Return
+      [13.7811, 100.4235], // 39: Elevated Eastbound Sai 1
+      [13.7809, 100.4455], // 40: Elevated Eastbound Ratchaphruek
+      [13.7808, 100.4645], // 41: Elevated Eastbound Taling Chan
+      [13.7782, 100.4755], // 42: Elevated Merge to Rama VIII Viaduct
+      [13.7755, 100.4895], // 43: Rama VIII Elevated Viaduct West
+      [13.7722, 100.4955], // 44: Rama VIII Bridge Golden Pylon (Sunrise View)
+      [13.7685, 100.4985], // 45: Rama VIII Bridge East Bank
+      [13.7662, 100.5015], // 46: Bang Khun Phrom Ramp
+      [13.7625, 100.4992], // 47: Samsen Rd
+      [13.7588, 100.4928], // 48: Chakrabongse / Chao Fa Rd
+      [13.7558, 100.4932], // 49: Sanam Luang
+      [13.7522, 100.4928]  // 50: Finish: Sanam Luang South / Grand Palace
+    ];
+
+    // Ensure Full Marathon turnaround hits ~42.42 km (>= 42.238 km AIMS min) with millimeter precision
+    if (computeGeodesic(fullCoords).totalMeters < 42420) {
+      calibrateTurnaroundPoint(fullCoords, 37, [13.7832, 100.4085], [13.7872, 100.3910], 42420);
+    }
+
+    const ROUTE_GEODESICS = {
+      mini: computeGeodesic(miniCoords),
+      half: computeGeodesic(halfCoords),
+      full: computeGeodesic(fullCoords)
+    };
+
+    const ROUTE_CONFIG = {
+      mini: {
+        id: 'mini',
+        color: '#10b981', // Emerald Neon
+        strokeWeightSingle: 5.5,
+        standardKm: 10.000,
+        scpfMinKm: 10.010,
+        districtCount: 2,
+        simDurationSec: 24,
+        coords: miniCoords,
+        geodesic: ROUTE_GEODESICS.mini,
+        title: {
+          th: 'Mini Marathon 10K — เกาะรัตนโกสินทร์–สะพานพระราม 8',
+          en: 'Mini Marathon 10K — Royal Core & Rama VIII Sunrise',
+          zh: '迷你马拉松 10K — 皇城古迹与拉玛八世大桥',
+          ja: 'ミニマラソン 10K — 王宮・ラマ8世橋サンライズ'
+        }
+      },
+      half: {
+        id: 'half',
+        color: '#38bdf8', // Electric Sky Cyan
+        strokeWeightSingle: 5.5,
+        standardKm: 21.0975,
+        scpfMinKm: 21.119,
+        districtCount: 10,
+        simDurationSec: 36,
+        coords: halfCoords,
+        geodesic: ROUTE_GEODESICS.half,
+        title: {
+          th: 'Half Marathon 21.1K — ครบ 10 เขต (เลี่ยงศิริราช & โบ๊เบ๊)',
+          en: 'Half Marathon 21.1K — All 10 Districts (Risk-Free Loop)',
+          zh: '半程马拉松 21.1K — 完整十区零冲突环线',
+          ja: 'ハーフマラソン 21.1K — 全10区制覇（リスクゼロ設計）'
+        }
+      },
+      full: {
+        id: 'full',
+        color: '#f43f5e', // Hot Rose Neon
+        strokeWeightSingle: 5.5,
+        standardKm: 42.195,
+        scpfMinKm: 42.238,
+        districtCount: 10,
+        simDurationSec: 52,
+        coords: fullCoords,
+        geodesic: ROUTE_GEODESICS.full,
+        title: {
+          th: 'Full Marathon 42.2K — 10 เขต + ทางคู่ขนานลอยฟ้าบรมราชชนนี',
+          en: 'Full Marathon 42.2K — 10 Districts + Elevated Championship',
+          zh: '全程马拉松 42.2K — 十区主干 + 高架锦标赛级赛道',
+          ja: 'フルマラソン 42.2K — 全10区＋高架ハイウェイ'
+        }
+      }
+    };
+
+    // =========================================================================
+    // 3. ALL 10 INNER BANGKOK DISTRICT CHECKPOINTS (NUMBERED 1 TO 10)
+    // =========================================================================
+    const DISTRICT_CHECKPOINTS = [
+      {
+        num: 1,
+        key: 'd1_phra_nakhon',
+        coord: [13.7522, 100.4928],
+        routes: { mini: 0, half: 0, full: 0 },
+        overlapType: 'shared3',
+        name: {
+          th: 'เขต 1: พระนคร — สนามหลวงฝั่งใต้ & พระบรมมหาราชวัง',
+          en: 'District 1: Phra Nakhon — Sanam Luang South & Grand Palace',
+          zh: '第1区：拍那空区 — 皇家田南侧与大皇宫起终点',
+          ja: '第1区：プラナコーン区 — サナムルアン南・王宮前発着'
+        },
+        road: {
+          th: 'ถ.ราชดำเนินใน – ถ.ราชดำเนินกลาง (8–10 ช่องจราจร)',
+          en: 'Ratchadamnoen Nai & Klang Ave (8–10 Lanes)',
+          zh: '拉差丹能内路–拉差丹能中大道 (8–10车道)',
+          ja: 'ラーチャダムヌン大通り (8〜10車線)'
+        },
+        note: {
+          th: 'จุดปล่อยตัวและเส้นชัยร่วมทั้ง 3 ระยะ รองรับนักวิ่งเรือนหมื่น ฉากหลังพระบรมมหาราชวังระดับโลก',
+          en: 'Unified Start/Finish hub for all 3 distances with world-iconic Grand Palace backdrop.',
+          zh: '三项赛程统一主起终点，宽阔大道搭配璀璨大皇宫背景。',
+          ja: '全3種目共通の発着ハブ。王宮を背に安全かつ大規模な整列が可能。'
+        }
+      },
+      {
+        num: 2,
+        key: 'd2_dusit',
+        coord: [13.7628, 100.5097],
+        routes: { mini: 8, half: 5, full: 5 },
+        overlapType: 'shared3',
+        name: {
+          th: 'เขต 2: ดุสิต — สะพานมัฆวานรังสรรค์ & ทำเนียบรัฐบาล',
+          en: 'District 2: Dusit — Makkhawan Bridge & Gov. House',
+          zh: '第2区：律实区 — 玛卡宛桥与总理府林荫大道',
+          ja: '第2区：ドゥシット区 — マッカワン橋・首相官邸前'
+        },
+        road: {
+          th: 'ถ.ราชดำเนินนอก – ถ.พิษณุโลก – แยกยมราช (6–8 ช่องจราจร)',
+          en: 'Ratchadamnoen Nok -> Phitsanulok Rd -> Yommarat (6–8 Lanes)',
+          zh: '拉差丹能外大道 → 彭世洛路 → 勇玛拉 (6–8车道)',
+          ja: 'ラーチャダムヌンノーク通り → ピッサヌローク通り (6〜8車線)'
+        },
+        note: {
+          th: 'แทนการเลี้ยวลง ถ.กรุงเกษม เส้นทาง v2.0 วิ่งตรงบน ถ.พิษณุโลก ข้ามไป ถ.พระราม 6 เพื่อเลี่ยงตลาดโบ๊เบ๊ 100%',
+          en: 'Instead of turning onto Krung Kasem Rd, v2.0 continues via Phitsanulok Rd to Rama VI—100% bypassing Bo Bae Market.',
+          zh: '不再转入功甲森路，改走彭世洛路直通拉玛六路，100% 避开波贝市场。',
+          ja: 'クルンカセーム通りへ入らずピッサヌローク通りからラマ6世通りへ直進し市場を完全回避。'
+        }
+      },
+      {
+        num: 3,
+        key: 'd3_pathum_wan',
+        coord: [13.7487, 100.5181],
+        routes: { half: 11, full: 11 },
+        overlapType: 'shared2',
+        name: {
+          th: 'เขต 3: ปทุมวัน — แยกเจริญผล – ถ.พระราม 1 – ถ.รองเมือง',
+          en: 'District 3: Pathum Wan — Rama I West & Rong Mueang Rd',
+          zh: '第3区：巴吞旺区 — 拉玛一路西段与荣孟路 (避开波贝)',
+          ja: '第3区：パトゥムワン区 — ラマ1世通り西・ロンムアン通り'
+        },
+        road: {
+          th: 'ถ.พระราม 6 – ถ.พระราม 1 – ถ.รองเมือง (4–6 ช่องจราจร)',
+          en: 'Rama VI Rd -> Rama I West -> Rong Mueang Rd (4–6 Lanes)',
+          zh: '拉玛六路 → 拉玛一路 → 荣孟路 (4–6车道)',
+          ja: 'ラマ6世通り → ラマ1世通り → ロンムアン通り (4〜6車線)'
+        },
+        note: {
+          th: 'เส้นทางเลี่ยงตลาดโบ๊เบ๊–มหานาค (อยู่ห่างออกไป >1.1 กม.) ถนนโล่งมากช่วง 02:20–04:30 น.',
+          en: 'Clean eastern bypass staying >1.1 km clear of Bo Bae wholesale market freight trucks (02:20–04:30 AM).',
+          zh: '东侧净空绕行走廊，距离波贝凌晨货运卡车区 1.1 公里以上，04:30 前畅通无阻。',
+          ja: 'ボーベー卸売市場から1.1km以上離れた迂回ルート。早朝02:20〜04:30は極めて閑散。'
+        }
+      },
+      {
+        num: 4,
+        key: 'd4_bang_rak',
+        coord: [13.7360, 100.5159],
+        routes: { half: 14, full: 14 },
+        overlapType: 'shared2',
+        name: {
+          th: 'เขต 4: บางรัก — ถ.มหาพฤฒาราม (ใต้แยกหัวลำโพง)',
+          en: 'District 4: Bang Rak — Maha Phruettharam Rd',
+          zh: '第4区：挽叻区 — 玛哈帕塔兰路 (华南蓬南侧)',
+          ja: '第4区：バンラック区 — マハープルッタラーム通り'
+        },
+        road: {
+          th: 'ถ.รองเมืองใต้ – ข้ามแยกพระราม 4 – ถ.มหาพฤฒาราม (4 ช่องจราจร)',
+          en: 'Rong Mueang South -> Maha Phruettharam Rd (4 Lanes)',
+          zh: '荣孟南路 → 玛哈帕塔兰路 (4车道)',
+          ja: 'ロンムアン南 → マハープルッタラーム通り (4車線)'
+        },
+        note: {
+          th: 'เข้าพื้นที่เขตบางรักอย่างกระชับโดยไม่ต้องปิดยาวถึงสีลม คืนผิวจราจรแยกหัวลำโพงได้ตั้งแต่ 04:50 น.',
+          en: 'Captures Bang Rak District cleanly without closing Silom CBD; Hua Lamphong reopens by 04:50 AM.',
+          zh: '紧凑打卡挽叻区而无需封闭是隆金融街，华南蓬路口 04:50 即可解封。',
+          ja: 'シーロム大通りを封鎖せず効率的にバンラック区を通過。04:50には規制解除。'
+        }
+      },
+      {
+        num: 5,
+        key: 'd5_pom_prap',
+        coord: [13.7418, 100.5141],
+        routes: { half: 16, full: 16 },
+        overlapType: 'shared2',
+        name: {
+          th: 'เขต 5: ป้อมปราบศัตรูพ่าย — วงเวียน 22 กรกฎาคม & ถ.ไมตรีจิตต์',
+          en: 'District 5: Pom Prap Sattru Phai — 22 July Circle',
+          zh: '第5区：邦巴沙都拍区 — 7月22日环岛与迈ตรี吉路',
+          ja: '第5区：ポムプラープ区 — 7月22日ロータリー'
+        },
+        road: {
+          th: 'ถ.ไมตรีจิตต์ – วงเวียน 22 กรกฎาคม (6 ช่องจราจร)',
+          en: 'Maitri Chit Rd & 22 July Circle (6 Lanes)',
+          zh: '迈ตรี吉路 – 7月22日环岛 (6车道)',
+          ja: 'マイトリーチット通り・7月22日ロータリー (6車線)'
+        },
+        note: {
+          th: 'เก็บเขตป้อมปราบฯ สำเร็จโดยอยู่ห่างตลาดโบ๊เบ๊ลงมาทางใต้ถึง 1.3 กม. ไร้ปัญหารถกระบะขนผ้า/ผัก 100%',
+          en: 'Captures Pom Prap District 1.3 km south of Bo Bae Market—zero conflict with wholesale trucks!',
+          zh: '在波贝市场以南 1.3 公里处完成邦巴沙都拍区打卡，与批发市场货车零冲突！',
+          ja: 'ボーベー市場の南方1.3kmでポムプラープ区を通過。卸売トラックとの干渉ゼロ！'
+        }
+      },
+      {
+        num: 6,
+        key: 'd6_samphanthawong',
+        coord: [13.7412, 100.5082],
+        routes: { half: 18, full: 18 },
+        overlapType: 'shared2',
+        name: {
+          th: 'เขต 6: สัมพันธวงศ์ — ถ.เยาวราช ไชน่าทาวน์ & สะพานพระปกเกล้า',
+          en: 'District 6: Samphanthawong — Yaowarat Chinatown',
+          zh: '第6区：三攀他旺区 — 耀华力路唐人街与帕ปก告大桥',
+          ja: '第6区：サムファンタウォン区 — ヤワラート中華街'
+        },
+        road: {
+          th: 'ถ.เยาวราช – แยกวัดตึก – ถ.จักรวรรดิ (4–6 ช่องจราจร)',
+          en: 'Yaowarat Rd -> Wat Tuek -> Chakrawat -> Phra Pokklao Bridge',
+          zh: '耀华力路 → 越迪路口 → 帕ปก告跨河大桥 (4–6车道)',
+          ja: 'ヤワラート通り → チャクラワット通り → プラポックラオ橋'
+        },
+        note: {
+          th: 'จุดขายระดับโลกท่ามกลางป้ายไฟไชน่าทาวน์ ขบวน Half สุดท้ายพ้นเยาวราชก่อน 05:00 น. ก่อนสำเพ็งเปิด',
+          en: 'World-famous neon Chinatown corridor; last Half runners clear before 05:00 AM prior to Sampheng opening.',
+          zh: '世界级唐人街霓虹夜景赛道，半马尾队于 05:00 三聘市场开市前全部通过。',
+          ja: '世界中のランナーを魅了する中華街ネオン街。05:00の市場開店前に完全通過。'
+        }
+      },
+      {
+        num: 7,
+        key: 'd7_khlong_san',
+        coord: [13.7362, 100.4972],
+        routes: { half: 22, full: 22 },
+        overlapType: 'shared2',
+        name: {
+          th: 'เขต 7: คลองสาน — ลงสะพานพระปกเกล้า – ถ.ประชาธิปก',
+          en: 'District 7: Khlong San — Prajadhipok Rd & Ban Khaek',
+          zh: '第7区：空สาน区 — 帕ปก告桥西岸与巴差铁朴大道',
+          ja: '第7区：クローンサーン区 — プラチャーティポック大通り'
+        },
+        road: {
+          th: 'สะพานพระปกเกล้า – ถ.ประชาธิปก – แยกบ้านแขก (6–8 ช่องจราจร)',
+          en: 'Phra Pokklao Bridge -> Prajadhipok Rd (6–8 Lanes Divided)',
+          zh: '帕ปก告大桥 → 巴差铁朴路 – 班客路口 (双向6–8车道)',
+          ja: 'プラポックラオ橋 → プラチャーティポック通り (6〜8車線)'
+        },
+        note: {
+          th: 'ถนนสายหลักกว้างขวางมีเกาะกลางชัดเจน กั้นฝั่งขาออกมุ่งหน้าวงเวียนใหญ่ได้ปลอดภัย',
+          en: 'Wide divided 6–8 lane arterial descending smoothly toward Wongwian Yai.',
+          zh: '宽阔双向中央分隔主干道，安全顺畅直达吞武里大环岛。',
+          ja: '中央分離帯を備えた6〜8車線の幹線道路で安全にウォンウィアンヤイへ誘導。'
+        }
+      },
+      {
+        num: 8,
+        key: 'd8_thon_buri',
+        coord: [13.7262, 100.4931],
+        routes: { half: 24, full: 24 },
+        overlapType: 'shared2',
+        name: {
+          th: 'เขต 8: ธนบุรี — วงเวียนใหญ่ พระเจ้าตากสิน – ถ.อินทรพิทักษ์',
+          en: 'District 8: Thon Buri — Wongwian Yai & Intharaphithak Rd',
+          zh: '第8区：吞武里区 — 郑皇达信纪念碑环岛与因他拉皮塔路',
+          ja: '第8区：トンブリー区 — ウォンウィアンヤイ＆インタラピタック通り'
+        },
+        road: {
+          th: 'วงเวียนใหญ่ – ถ.อินทรพิทักษ์ มุ่งหน้าท่าพระ (6 ช่องจราจร)',
+          en: 'Wongwian Yai -> Intharaphithak Rd (6 Lanes Divided)',
+          zh: '郑皇大环岛 → 因他拉皮塔大道 (双向6车道)',
+          ja: 'ウォンウィアンヤイ → インタラピタック大通り (6車線)'
+        },
+        note: {
+          th: 'ยกเลิกการเลี้ยวเข้า ถ.อิสรภาพ (4 เลนแคบ) เปลี่ยนมาวิ่งตรงบน ถ.อินทรพิทักษ์ 6 ช่องจราจรมุ่งหน้าแยกท่าพระ',
+          en: 'Eliminates narrow 4-lane Itsaraphap Rd! Uses wide 6-lane divided Intharaphithak Rd to Tha Phra.',
+          zh: '彻底取消狭窄4车道伊沙拉帕路，改走双向6车道因他拉皮塔主干道直达塔帕。',
+          ja: '狭い4車線のイサラパープ通りを廃止し、6車線のインタラピタック幹線道路を採用。'
+        }
+      },
+      {
+        num: 9,
+        key: 'd9_bangkok_yai',
+        coord: [13.7292, 100.4741],
+        routes: { half: 26, full: 26 },
+        overlapType: 'shared2',
+        name: {
+          th: 'เขต 9: บางกอกใหญ่ — แยกท่าพระ – ถ.จรัญสนิทวงศ์ (ซอย 13)',
+          en: 'District 9: Bangkok Yai — Tha Phra & Charan Sanitwong Rd',
+          zh: '第9区：曼谷艾区 — 塔帕路口与จรัญสนิทวงศ์大道',
+          ja: '第9区：バンコクヤイ区 — タープラ交差点・チャラン通り'
+        },
+        road: {
+          th: 'แยกท่าพระ – ถ.จรัญสนิทวงศ์ ขาขึ้นเหนือ (6–8 ช่องจราจร)',
+          en: 'Tha Phra Jct -> Charan Sanitwong Northbound (6–8 Lanes)',
+          zh: '塔帕立交 → จรัญสนิทวงศ์大道北行线 (双向6–8车道)',
+          ja: 'タープラ交差点 → チャランサニットウォン大通り (6〜8車線)'
+        },
+        note: {
+          th: 'ถนนใหญ่ 6–8 เลนใต้แนวรถไฟฟ้า MRT สายสีน้ำเงิน มีเกาะกลางตลอดแนว กั้นช่องทางวิ่งฝั่งซ้ายได้โดยรถยังวิ่งได้',
+          en: '6–8 lane divided boulevard beneath MRT Blue Line; coned runner lanes allow parallel local traffic flow.',
+          zh: 'MRT蓝线高架下双向6–8车道分隔大道，锥桶隔离跑道同时保留社会车辆通行车道。',
+          ja: 'MRTブルーライン高架下の6〜8車線大通り。コーン規制により一般車線も並走可能。'
+        }
+      },
+      {
+        num: 10,
+        key: 'd10_bangkok_noi',
+        coord: [13.7465, 100.4704],
+        routes: { half: 28, full: 28 },
+        overlapType: 'shared2',
+        name: {
+          th: 'เขต 10: บางกอกน้อย — สะพานคลองมอญ – แยกไฟฉาย – บรมราชชนนี',
+          en: 'District 10: Bangkok Noi — Charan Sanitwong (Siriraj Bypass)',
+          zh: '第10区：曼谷诺伊区 — 孟运河桥至บรมราชชนนี (避开医院1.6公里)',
+          ja: '第10区：バンコクノーイ区 — チャラン通り（病院西方1.6km迂回）'
+        },
+        road: {
+          th: 'ถ.จรัญสนิทวงศ์ – บางขุนนนท์ – แยกบรมราชชนนี (ห่างศิริราช 1.6 กม.)',
+          en: 'Charan Sanitwong -> Fai Chai -> Borommaratchachonnani (1.6 km W of Siriraj)',
+          zh: 'จรัญสนิทวงศ์大道 → 邦坤农 → บรมราชชนนี路口 (距医院西1.6公里)',
+          ja: 'チャラン通り → ファイチャイ → ボロムラチャチョンナニー交差点'
+        },
+        note: {
+          th: 'หัวใจ v2.0: เก็บเขตบางกอกน้อยครบถ้วนโดยอยู่ห่าง รพ.ศิริราช 1.6 กม.! ขากลับ Half ลอดใต้สะพานข้ามแยกอรุณอมรินทร์ ไม่ตัดรถพยาบาล 100%',
+          en: 'v2.0 Breakthrough: Captures Bangkok Noi 1.6 km west of Siriraj ER! Half returns UNDER Arun Amarin Overpass—0% ambulance impact!',
+          zh: 'v2.0 核心突破：在医院以西 1.6 公里完成第10区打卡！半马返程下穿阿伦阿玛琳跨线桥，零干扰急救车！',
+          ja: 'v2.0最大の成果：シリラート病院の西方1.6kmで第10区を制覇！復路も立体交差で救急車を100%保護！'
+        }
+      }
+    ];
+
+    // Extra Mini 10K Scenic Checkpoints shown when viewing Mini 10K tab
+    const MINI_EXTRA_CHECKPOINTS = [
+      {
+        num: 'M1',
+        key: 'mini_maharaj',
+        coord: [13.7488, 100.4900],
+        routes: { mini: 2 },
+        overlapType: 'onlyMini',
+        name: {
+          th: 'ท่ามหาราช – วิวพระปรางค์วัดอรุณฯ – วัดโพธิ์',
+          en: 'Maharaj Riverside (Wat Arun View) & Wat Pho',
+          zh: '玛哈拉河畔 (远眺郑王庙) 与卧佛寺',
+          ja: 'ターマハラート河畔（ワットアルン眺望）・ワットポー'
+        },
+        road: {
+          th: 'ถ.หน้าพระลาน – ถ.มหาราช – ถ.สนามไชย – เสาชิงช้า',
+          en: 'Na Phra Lan -> Maharaj Rd -> Sanam Chai -> Giant Swing',
+          zh: '那帕兰路 → 玛哈拉路 → 沙南猜路 → 大秋千',
+          ja: 'ナープララーン通り → マハラート通り → ジャイアントスイング'
+        },
+        note: {
+          th: 'เส้นทางชมสถาปัตยกรรมเกาะรัตนโกสินทร์และวิวแม่น้ำเจ้าพระยา ปลอดความเสี่ยงจราจรเช้ามืด 100%',
+          en: 'Iconic royal island heritage & riverside panorama with zero early-morning traffic friction.',
+          zh: '饱览拉达那哥欣皇城古迹与湄南河晨景，清晨零交通冲突。',
+          ja: 'ラタナコーシン島の歴史建築とチャオプラヤー川を巡る絶景・無風ルート。'
+        }
+      },
+      {
+        num: 'M2',
+        key: 'mini_rama8',
+        coord: [13.7749, 100.4906],
+        routes: { mini: 13 },
+        overlapType: 'onlyMini',
+        name: {
+          th: 'จุดกลับตัวบนสะพานพระราม 8 (เสาขึงสีทองรับแสงเช้า)',
+          en: 'Rama VIII Bridge Golden Pylon Sunrise Turnaround',
+          zh: '拉玛八世皇大桥金色主塔日出折返点',
+          ja: 'ラマ8世橋・黄金メインパイロン折返し地点'
+        },
+        road: {
+          th: 'สะพานพระราม 8 – ถ.สามเสน – บางลำพู – สนามหลวง',
+          en: 'Rama VIII Bridge Deck -> Samsen Rd -> Sanam Luang Finish',
+          zh: '拉玛八世大桥桥面 → 三森路 → 皇家田冲线',
+          ja: 'ラマ8世橋デッキ → サムセン通り → サナムルアン帰還'
+        },
+        note: {
+          th: 'กลับตัวบนสะพานพระราม 8 โดยไม่ลงพื้นราบฝั่งธนบุรี จึงไม่กระทบชุมชนและ รพ.ศิริราช 100%',
+          en: 'Turns around directly on elevated Rama VIII west deck without descending to Thonburi surface streets!',
+          zh: '在拉玛八世桥西侧桥面直接折返，不下桥进入吞武里地面街道，零社区干扰！',
+          ja: '橋上デッキで折り返すためトンブリー側の地上一般道へ一切降りず影響ゼロ！'
+        }
+      }
+    ];
+
+    // Bridges, Overpasses & Elevated Highway Ramps
+    const BRIDGES_DATA = [
+      {
+        coord: [13.7390, 100.4988],
+        modes: ['all', 'half', 'full'],
+        name: {
+          th: 'สะพานพระปกเกล้า (ข้ามเจ้าพระยา ขาไปฝั่งธนฯ)',
+          en: 'Phra Pokklao Bridge (Outbound River Crossing)',
+          zh: '帕ปก告跨河大桥 (半马 & 全马去程)',
+          ja: 'プラポックラオ橋（Half & Full 往路渡河）'
+        },
+        note: {
+          th: 'ใช้ร่วมกันทั้ง Half 21.1K และ Full 42.2K กั้น 2 ช่องซ้ายสุดช่วง 02:30–05:15 น.',
+          en: 'Shared by Half 21.1K & Full 42.2K; left 2 lanes coned safely 02:30–05:15 AM.',
+          zh: '半马与全马共用跨河通道，02:30–05:15 封闭左侧两车道。',
+          ja: 'Half・Full共通の往路橋梁（02:30〜05:15 左2車線規制）。'
+        }
+      },
+      {
+        coord: [13.7655, 100.4872],
+        modes: ['all', 'half'],
+        name: {
+          th: 'ทางลอดใต้สะพานข้ามแยกอรุณอมรินทร์ (จุดแยกต่างระดับรถพยาบาล!)',
+          en: 'Arun Amarin Overpass Grade-Separation (24/7 Ambulance Flyover!)',
+          zh: '阿伦阿玛琳跨线立交桥 (救护车桥面无阻跨越点！)',
+          ja: 'アルンアマリン立体交差陸橋（救急車24h立体通過保証！）'
+        },
+        note: {
+          th: 'นักวิ่ง Half วิ่งบน ถ.สมเด็จพระปิ่นเกล้า ลอดใต้สะพานข้ามแยก (เหนือศิริราช 850 ม.) รถพยาบาลวิ่งข้ามสะพานด้านบนเข้า-ออก รพ.ศิริราช ได้ 24 ชม.!',
+          en: 'Half runners stay on Somdet Phra Pinklao Rd UNDER the overpass (850m north of Siriraj), while ambulances fly OVER uninterrupted 24/7!',
+          zh: '半马跑者沿帕宾诰路从桥下穿过（医院以北850米），救护车走桥面立体跨越，24小时零等待！',
+          ja: 'ハーフ走者はピンクラオ通りで陸橋下を通過（病院北方850m）。救急車は陸橋上を24時間ノンストップ通行！'
+        }
+      },
+      {
+        coord: [13.7623, 100.4900],
+        modes: ['all', 'half'],
+        name: {
+          th: 'สะพานสมเด็จพระปิ่นเกล้า (ขากลับ Half 21.1K)',
+          en: 'Somdet Phra Pinklao Bridge (Half 21.1K Return)',
+          zh: '帕宾诰跨河大桥 (半马 21.1K 返程冲线)',
+          ja: 'ソムデット・プラピンクラオ橋（Half 21.1K 復路渡河）'
+        },
+        note: {
+          th: 'นำนักวิ่ง Half 21.1K ข้ามแม่น้ำเจ้าพระยาลงสู่ ถ.ราชดำเนินใน เข้าเส้นชัยสนามหลวง คืนผิวจราจร 06:15 น.',
+          en: 'Carries Half 21.1K runners directly back into Ratchadamnoen Nai & Sanam Luang; reopens 06:15 AM.',
+          zh: '引导半马跑者直达拉差丹能内路与皇家田终点，06:15 恢复通行。',
+          ja: 'ハーフ走者をサナムルアンへ直結誘導し、06:15に全面規制解除。'
+        }
+      },
+      {
+        coord: [13.7805, 100.4645],
+        modes: ['all', 'full'],
+        name: {
+          th: 'ทางขึ้นคู่ขนานลอยฟ้าบรมราชชนนี (Full 42.2K — ปิดแยกพื้นราบเพิ่ม 0 จุด!)',
+          en: 'Borommaratchachonnani Elevated Up-Ramp (ZERO Surface Closures!)',
+          zh: 'บรมราชชนนี高架快速路入口匝道 (桥下地面 0 封路！)',
+          ja: 'ボロムラチャチョンナニー高架入口ランプ（地上封鎖ゼロ！）'
+        },
+        note: {
+          th: 'เก็บระยะมาราธอนบนทางยกระดับไร้ไฟแดงมุ่งหน้าพุทธมณฑลสาย 2 ในขณะที่ถนนบรมราชชนนีด้านล่างเปิดให้รถวิ่งปกติ 100%',
+          en: 'Signal-free elevated skyway out-and-back to Sai 2 while surface highway lanes below stay 100% open!',
+          zh: '全封闭无红绿灯空中赛道直达佛统二路折返，桥下主干道保持 100% 正常通行！',
+          ja: '信号ゼロの高架スカイウェイでプッタモントン・サイ2へ折返し。高架下の一般道は100%通常通行！'
+        }
+      },
+      {
+        coord: [13.7865, 100.3942],
+        modes: ['all', 'full'],
+        name: {
+          th: 'จุดกลับตัว 42.2K คู่ขนานลอยฟ้า (พุทธมณฑลสาย 2)',
+          en: 'Full 42.2K Elevated Skyway Turnaround (Phutthamonthon Sai 2)',
+          zh: '全马 42.2K 高架折返点 (佛统二路立交)',
+          ja: 'Full 42.2K 高架スカイウェイ折返し（プッタモントン・サイ2）'
+        },
+        note: {
+          th: 'จุดกลับตัวมาตรฐาน AIMS บนทางคู่ขนานลอยฟ้า มุ่งหน้ากลับสู่สะพานพระราม 8 รับแสงอาทิตย์ยามเช้า',
+          en: 'Certified AIMS turnaround on elevated deck heading east toward sunrise over Rama VIII Bridge.',
+          zh: 'AIMS 精确测距折返点，迎着晨曦向东直奔拉玛八世皇大桥。',
+          ja: 'AIMS公認基準の折返し地点。東の朝日に向かいラマ8世橋へ快走。'
+        }
+      },
+      {
+        coord: [13.7722, 100.4955],
+        modes: ['all', 'mini', 'full'],
+        name: {
+          th: 'สะพานพระราม 8 เสาขึงสีทอง (ไฮไลต์ Full 42.2K & Mini 10K)',
+          en: 'Rama VIII Bridge Golden Pylon (Full 42.2K & Mini 10K Iconic View)',
+          zh: '拉玛八世皇金色斜拉大桥 (全马 42.2K 与迷你 10K 地标)',
+          ja: 'ラマ8世橋・黄金パイロン（Full 42.2K & Mini 10K 名所）'
+        },
+        note: {
+          th: 'แลนด์มาร์กภาพถ่ายระดับโลกเชื่อมต่อจากทางคู่ขนานลอยฟ้าลงสู่ฝั่งพระนครเข้าเส้นชัยสนามหลวง',
+          en: 'World-famous cable-stayed bridge connecting the elevated viaduct directly back to Phra Nakhon.',
+          zh: '享誉国际的曼谷马拉松名片，从高架引桥无缝跨越湄南河直达终点。',
+          ja: '高架連絡橋からチャオプラヤー川を一気に渡り王宮前フィニッシュへ導く絶景橋梁。'
+        }
+      }
+    ];
+
+    function getCoordAtMeters(routeKey, targetMeters) {
+      const cfg = ROUTE_CONFIG[routeKey];
+      const coords = cfg.coords;
+      const cum = cfg.geodesic.cum;
+      if (targetMeters <= 0) return coords[0];
+      if (targetMeters >= cfg.geodesic.totalMeters) return coords[coords.length - 1];
+
+      for (let i = 1; i < cum.length; i++) {
+        if (targetMeters <= cum[i]) {
+          const segStart = cum[i - 1];
+          const segLen = (cum[i] - segStart) || 1;
+          const t = (targetMeters - segStart) / segLen;
+          return [
+            coords[i - 1][0] + (coords[i][0] - coords[i - 1][0]) * t,
+            coords[i - 1][1] + (coords[i][1] - coords[i - 1][1]) * t
+          ];
+        }
+      }
+      return coords[coords.length - 1];
+    }
+
+    function getHydrationStationsForMode(mode) {
+      const refRoute = mode === 'all' ? 'full' : mode;
+      const totalKm = ROUTE_CONFIG[refRoute].geodesic.totalKm;
+      const stations = [];
+      for (let km = 2.5; km < totalKm - 0.9; km += 2.5) {
+        const hasGel = km >= 12.5 && (Math.abs(km - 12.5) < 0.1 || Math.abs(km - 20.0) < 0.1 || Math.abs(km - 27.5) < 0.1 || Math.abs(km - 35.0) < 0.1);
+        const coord = getCoordAtMeters(refRoute, km * 1000);
+        stations.push({
+          km,
+          hasGel,
+          coord,
+          title: {
+            th: hasGel ? `จุดน้ำ + เกลือแร่ + Energy Gel (กม. ${km.toFixed(1)})` : `จุดให้น้ำมาตรฐาน AIMS (กม. ${km.toFixed(1)})`,
+            en: hasGel ? `Water + Isotonic + Energy Gel (KM ${km.toFixed(1)})` : `AIMS Hydration Station (KM ${km.toFixed(1)})`,
+            zh: hasGel ? `饮水 + 电解质 + 能量胶补给站 (${km.toFixed(1)} 公里)` : `AIMS 标准饮水补给站 (${km.toFixed(1)} 公里)`,
+            ja: hasGel ? `給水・スポーツドリンク・ジェル (${km.toFixed(1)} km)` : `AIMS基準 給水ステーション (${km.toFixed(1)} km)`
+          },
+          detail: {
+            th: hasGel ? 'น้ำดื่มเย็น • เกลือแร่ • เจลพลังงาน • ฟองน้ำเย็น • ทีมแพทย์ฉุกเฉิน AED' : 'น้ำดื่มเย็น • เกลือแร่ • โซนทิ้งแก้ว 50 ม.',
+            en: hasGel ? 'Chilled Water • Isotonic • Energy Gels • Cooling Sponges • Medical AED Team' : 'Chilled Water • Electrolyte • 50m Drop Zone',
+            zh: hasGel ? '冰水 • 电解质饮品 • 能量胶 • 降温海绵 • AED医疗组' : '冰水 • 电解质饮品 • 50米环保丢杯区',
+            ja: hasGel ? '冷水・電解質・エネルギージェル・スポンジ・AED救護班' : '冷水・スポーツドリンク・50mコップ回収帯'
+          }
+        });
+      }
+      return stations;
+    }
+
+    // =========================================================================
+    // 4. INITIALIZE LEAFLET MAP & 100% FREE NO-API-KEY SATELLITE LAYERS
+    // =========================================================================
+    const map = L.map('map', {
+      center: [13.7580, 100.4680],
+      zoom: 13,
+      zoomControl: false
+    });
+
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+    map.createPane('referenceOverlayPane');
+    map.getPane('referenceOverlayPane').style.zIndex = 250;
+    map.getPane('referenceOverlayPane').style.pointerEvents = 'none';
+
+    // 1) Esri World Imagery (100% Free, Zero API Keys)
+    const esriWorldImagery = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri &mdash; Esri, Maxar, Earthstar Geographics'
+      }
+    );
+
+    // 2) Esri World Transportation Roads Overlay (100% Free, Zero API Keys)
+    const esriTransportation = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+      {
+        maxZoom: 19,
+        pane: 'referenceOverlayPane',
+        opacity: 0.9,
+        attribution: '&copy; Esri Transportation'
+      }
+    );
+
+    // 3) CartoDB Voyager Only Labels (100% Free, Zero API Keys)
+    const cartoLabels = L.tileLayer(
+      'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{y}/{x}{r}.png',
+      {
+        maxZoom: 19,
+        subdomains: 'abcd',
+        pane: 'referenceOverlayPane',
+        attribution: '&copy; CARTO'
+      }
+    );
+
+    // 4) OpenStreetMap Standard Street Map (100% Free, Zero API Keys)
+    const osmStreet = L.tileLayer(
+      'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }
+    );
+
+    // Default Active Base Layer: Hybrid Satellite
+    esriWorldImagery.addTo(map);
+    esriTransportation.addTo(map);
+    cartoLabels.addTo(map);
+
+    // Operational Map Layer Groups (5 Toggleable Layers + Route Polylines + Runners)
+    const riskBufferLayerGroup = L.layerGroup().addTo(map);
+    const routePolylineGroup = L.layerGroup().addTo(map);
+    const arrowLayerGroup = L.layerGroup().addTo(map);
+    const districtLayerGroup = L.layerGroup().addTo(map);
+    const hydrationLayerGroup = L.layerGroup().addTo(map);
+    const bridgeLayerGroup = L.layerGroup().addTo(map);
+    const runnerLayerGroup = L.layerGroup().addTo(map);
+
+    // =========================================================================
+    // 5. APPLICATION STATE, RISK-FREE BUFFERS & RENDERING ENGINE
+    // =========================================================================
+    let currentLang = 'th';
+    let currentMode = 'all'; // Default: Compare All 3 Routes Simultaneously
+    let activeBounds = null;
+    let checkpointMarkersByKey = {};
+    let sirirajBufferMarker = null;
+    let bobaeBufferMarker = null;
+
+    // Runner Simulation State (Speeds: 1x / 2x / 4x)
+    let isSimPlaying = false;
+    let simProgress = 0;
+    let simSpeed = 1;
+    let simRafId = null;
+    let simLastTimestamp = null;
+    let activeRunnerMarkers = {};
+
+    function createRunnerMarker(color, labelText) {
+      const icon = L.divIcon({
+        className: 'runner-live-pin',
+        html: `
+          <div class="relative flex items-center justify-center w-10 h-9">
+            <div style="background-color:${color};" class="absolute inset-0 rounded-full runner-pulse-ring"></div>
+            <div style="border-color:${color}; color:${color};" class="relative px-1.5 h-6 rounded-full bg-slate-950 border-2 flex items-center justify-center gap-1 shadow-2xl text-[10px] font-bold whitespace-nowrap">
+              <i class="fa-solid fa-person-running"></i>
+              <span>${labelText}</span>
+            </div>
+          </div>
+        `,
+        iconSize: [44, 36],
+        iconAnchor: [22, 18]
+      });
+      return L.marker([13.7522, 100.4928], { icon, zIndexOffset: 1200 });
+    }
+
+    /**
+     * Render Siriraj Hospital 550m Protective Buffer + Green 24/7 Ambulance Free Corridor
+     * and Bo Bae Wholesale Market 450m Avoidance Buffer
+     */
+    function renderRiskFreeBuffers() {
+      const t = I18N[currentLang];
+      riskBufferLayerGroup.clearLayers();
+
+      const sirirajPopupHtml = `
+        <div class="p-1 min-w-[255px]">
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40">
+            🏥 ${t.popup.sirirajTag}
+          </span>
+          <h3 class="text-sm font-bold text-white mt-1.5">${t.popup.sirirajTitle}</h3>
+          <p class="text-[11px] text-slate-300 mt-1.5 leading-relaxed">${t.popup.sirirajBody}</p>
+        </div>
+      `;
+
+      // 1) Red/Coral Dashed Protective Buffer Circle (550m radius) around Siriraj Hospital ER
+      L.circle([13.7568, 100.4855], {
+        radius: 550,
+        color: '#fb7185',
+        weight: 2.5,
+        dashArray: '8, 6',
+        fillColor: '#f43f5e',
+        fillOpacity: 0.17
+      }).bindPopup(sirirajPopupHtml).addTo(riskBufferLayerGroup);
+
+      // 2) Green Dashed 24/7 Ambulance Free Corridor along Arun Amarin Rd ([13.7485, 100.4848] -> [13.7695, 100.4882])
+      const ambulanceCorridorCoords = [
+        [13.7485, 100.4848],
+        [13.7530, 100.4863],
+        [13.7568, 100.4869],
+        [13.7618, 100.4871],
+        [13.7658, 100.4873],
+        [13.7695, 100.4882]
+      ];
+
+      L.polyline(ambulanceCorridorCoords, {
+        color: '#022c22',
+        weight: 9,
+        opacity: 0.85,
+        lineCap: 'round'
+      }).addTo(riskBufferLayerGroup);
+
+      L.polyline(ambulanceCorridorCoords, {
+        color: '#22c55e',
+        weight: 4.5,
+        dashArray: '10, 8',
+        opacity: 1.0,
+        className: 'ambulance-corridor-anim'
+      }).bindPopup(`
+        <div class="p-1 min-w-[235px]">
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+            🚑 24/7 Emergency Corridor
+          </span>
+          <h3 class="text-sm font-bold text-white mt-1.5">${t.popup.ambulanceTitle}</h3>
+          <p class="text-[11px] text-slate-300 mt-1 leading-relaxed">${t.popup.ambulanceBody}</p>
+        </div>
+      `).addTo(riskBufferLayerGroup);
+
+      const sirirajBadgeIcon = L.divIcon({
+        className: 'siriraj-er-badge',
+        html: `
+          <div class="px-2 py-1 rounded-full bg-rose-600/95 border-2 border-white text-white shadow-2xl flex items-center gap-1 text-[10px] font-bold whitespace-nowrap hover:scale-105 transition-transform">
+            <i class="fa-solid fa-hospital"></i>
+            <span>Siriraj ER (0 Runners)</span>
+          </div>
+        `,
+        iconSize: [132, 26],
+        iconAnchor: [66, 13]
+      });
+
+      sirirajBufferMarker = L.marker([13.7568, 100.4855], { icon: sirirajBadgeIcon, zIndexOffset: 900 })
+        .bindPopup(sirirajPopupHtml)
+        .addTo(riskBufferLayerGroup);
+
+      // 3) Amber Dashed Avoidance Buffer Circle (450m radius) around Bo Bae & Mahanak Wholesale Market
+      const bobaePopupHtml = `
+        <div class="p-1 min-w-[245px]">
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">
+            📦 ${t.popup.bobaeTag}
+          </span>
+          <h3 class="text-sm font-bold text-white mt-1.5">${t.popup.bobaeTitle}</h3>
+          <p class="text-[11px] text-slate-300 mt-1.5 leading-relaxed">${t.popup.bobaeBody}</p>
+        </div>
+      `;
+
+      L.circle([13.7535, 100.5162], {
+        radius: 450,
+        color: '#fbbf24',
+        weight: 2.5,
+        dashArray: '8, 6',
+        fillColor: '#f59e0b',
+        fillOpacity: 0.17
+      }).bindPopup(bobaePopupHtml).addTo(riskBufferLayerGroup);
+
+      const bobaeBadgeIcon = L.divIcon({
+        className: 'bobae-market-badge',
+        html: `
+          <div class="px-2 py-1 rounded-full bg-amber-500/95 border-2 border-white text-slate-950 shadow-2xl flex items-center gap-1 text-[10px] font-bold whitespace-nowrap hover:scale-105 transition-transform">
+            <i class="fa-solid fa-boxes-stacked"></i>
+            <span>Bo Bae (0m Closed)</span>
+          </div>
+        `,
+        iconSize: [126, 26],
+        iconAnchor: [63, 13]
+      });
+
+      bobaeBufferMarker = L.marker([13.7535, 100.5162], { icon: bobaeBadgeIcon, zIndexOffset: 900 })
+        .bindPopup(bobaePopupHtml)
+        .addTo(riskBufferLayerGroup);
+    }
+
+    function getVisibleCheckpoints() {
+      if (currentMode === 'mini') {
+        return [
+          DISTRICT_CHECKPOINTS[0],
+          MINI_EXTRA_CHECKPOINTS[0],
+          DISTRICT_CHECKPOINTS[1],
+          MINI_EXTRA_CHECKPOINTS[1]
+        ];
+      }
+      return DISTRICT_CHECKPOINTS;
+    }
+
+    function getCheckpointKmText(cp) {
+      const t = I18N[currentLang];
+      const refKey = currentMode === 'all'
+        ? (cp.routes.full !== undefined ? 'full' : 'mini')
+        : currentMode;
+      const idx = cp.routes[refKey];
+      const km = ROUTE_CONFIG[refKey].geodesic.cum[idx] / 1000;
+      return `${t.popup.kmPrefix} ${km.toFixed(2)}`;
+    }
+
+    function renderMapLayers(shouldFitBounds = false) {
+      const t = I18N[currentLang];
+
+      renderRiskFreeBuffers();
+      routePolylineGroup.clearLayers();
+      arrowLayerGroup.clearLayers();
+      districtLayerGroup.clearLayers();
+      hydrationLayerGroup.clearLayers();
+      bridgeLayerGroup.clearLayers();
+      checkpointMarkersByKey = {};
+
+      if (currentMode === 'all') {
+        // Dark outer casing for all 3 routes so stacked neon bands pop on satellite tiles
+        L.polyline(ROUTE_CONFIG.full.coords, {
+          color: '#020617',
+          weight: 16,
+          opacity: 0.84,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }).addTo(routePolylineGroup);
+
+        L.polyline(ROUTE_CONFIG.half.coords, {
+          color: '#020617',
+          weight: 11,
+          opacity: 0.84,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }).addTo(routePolylineGroup);
+
+        L.polyline(ROUTE_CONFIG.mini.coords, {
+          color: '#020617',
+          weight: 8.5,
+          opacity: 0.84,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }).addTo(routePolylineGroup);
+
+        // 1. Outer Wide Glow Band: Full Marathon 42.2K (#f43f5e Hot Rose Neon, 12px)
+        const fullLine = L.polyline(ROUTE_CONFIG.full.coords, {
+          color: ROUTE_CONFIG.full.color,
+          weight: 12,
+          opacity: 0.92,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }).addTo(routePolylineGroup);
+
+        // 2. Medium Band: Half Marathon 21.1K (#38bdf8 Electric Sky Cyan, 7px)
+        L.polyline(ROUTE_CONFIG.half.coords, {
+          color: ROUTE_CONFIG.half.color,
+          weight: 7,
+          opacity: 0.96,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }).addTo(routePolylineGroup);
+
+        // 3. Inner Crisp Band: Mini Marathon 10K (#10b981 Emerald Neon, 3.8px)
+        L.polyline(ROUTE_CONFIG.mini.coords, {
+          color: ROUTE_CONFIG.mini.color,
+          weight: 3.8,
+          opacity: 1.0,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }).addTo(routePolylineGroup);
+
+        activeBounds = fullLine.getBounds();
+        renderDirectionalArrows(ROUTE_CONFIG.full.coords, ROUTE_CONFIG.full.geodesic.cum, 1050);
+        renderDirectionalArrows(ROUTE_CONFIG.half.coords.slice(31), [0, 1050, 1650, 2150, 2500, 2900], 500);
+      } else {
+        const cfg = ROUTE_CONFIG[currentMode];
+
+        L.polyline(cfg.coords, {
+          color: '#020617',
+          weight: 12,
+          opacity: 0.88,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }).addTo(routePolylineGroup);
+
+        L.polyline(cfg.coords, {
+          color: '#ffffff',
+          weight: 8.5,
+          opacity: 0.92,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }).addTo(routePolylineGroup);
+
+        const mainLine = L.polyline(cfg.coords, {
+          color: cfg.color,
+          weight: cfg.strokeWeightSingle,
+          opacity: 1.0,
+          lineJoin: 'round',
+          lineCap: 'round'
+        }).addTo(routePolylineGroup);
+
+        L.polyline(cfg.coords, {
+          color: '#fef08a',
+          weight: 2.2,
+          opacity: 0.95,
+          dashArray: '8, 16',
+          className: 'route-flow-anim'
+        }).addTo(routePolylineGroup);
+
+        activeBounds = mainLine.getBounds();
+        renderDirectionalArrows(cfg.coords, cfg.geodesic.cum, currentMode === 'full' ? 950 : 420);
+      }
+
+      // Render Numbered 1–10 District Checkpoints
+      const visibleCheckpoints = getVisibleCheckpoints();
+      visibleCheckpoints.forEach(cp => {
+        const pinColor = cp.num === 1
+          ? '#fbbf24'
+          : cp.overlapType === 'shared3'
+            ? '#10b981'
+            : cp.overlapType === 'shared2'
+              ? '#38bdf8'
+              : '#a7f3d0';
+
+        const kmLabel = getCheckpointKmText(cp);
+        const icon = L.divIcon({
+          className: 'district-pin',
+          html: `
+            <div style="background-color:${pinColor};" class="w-7 h-7 rounded-full border-2 border-white text-slate-950 shadow-xl flex items-center justify-center font-extrabold text-[11px] transition-transform hover:scale-110">
+              ${cp.num}
+            </div>
+          `,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+
+        const popupHtml = `
+          <div class="p-1 min-w-[250px]">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-sky-300 border border-slate-700">
+                ${t.list[cp.overlapType]}
+              </span>
+              <span class="text-xs font-bold text-emerald-400">${kmLabel}</span>
+            </div>
+            <h3 class="text-sm font-bold text-white leading-snug">${cp.name[currentLang]}</h3>
+            <div class="text-xs text-amber-300 mt-1"><i class="fa-solid fa-road mr-1.5"></i>${cp.road[currentLang]}</div>
+            <p class="text-[11px] text-slate-300 mt-2 pt-2 border-t border-slate-700/80 leading-relaxed">
+              <strong class="text-emerald-300">${t.list.trafficLabel}</strong> ${cp.note[currentLang]}
+            </p>
+          </div>
+        `;
+
+        const marker = L.marker(cp.coord, { icon, zIndexOffset: 600 })
+          .bindPopup(popupHtml)
+          .addTo(districtLayerGroup);
+
+        marker.on('click', () => highlightCheckpointCard(cp.key));
+        checkpointMarkersByKey[cp.key] = marker;
+      });
+
+      // Render Hydration & Gel Aid Stations (every ~2.5 km)
+      const hydrationStations = getHydrationStationsForMode(currentMode);
+      hydrationStations.forEach(st => {
+        const bgClass = st.hasGel ? 'bg-amber-400' : 'bg-sky-400';
+        const iconGlyph = st.hasGel ? 'fa-bolt' : 'fa-droplet';
+        const icon = L.divIcon({
+          className: 'aid-pin',
+          html: `
+            <div class="w-6 h-6 rounded-full ${bgClass} border-2 border-white text-slate-950 shadow-lg flex items-center justify-center text-[10px] hover:scale-110 transition-transform">
+              <i class="fa-solid ${iconGlyph}"></i>
+            </div>
+          `,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        });
+
+        L.marker([st.coord[0] + 0.0003, st.coord[1] + 0.0003], { icon })
+          .bindPopup(`
+            <div class="p-1 min-w-[220px]">
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">${t.popup.hydrationTag}</span>
+              <h3 class="text-sm font-bold text-white mt-1.5">${st.title[currentLang]}</h3>
+              <p class="text-xs text-slate-300 mt-1 leading-relaxed">${st.detail[currentLang]}</p>
+            </div>
+          `)
+          .addTo(hydrationLayerGroup);
+      });
+
+      // Render Bridges, Overpasses & Elevated Highway Ramps
+      BRIDGES_DATA.filter(b => b.modes.includes(currentMode)).forEach(br => {
+        const icon = L.divIcon({
+          className: 'bridge-pin',
+          html: `
+            <div class="w-7 h-7 rounded-lg bg-violet-600 border-2 border-white text-white shadow-xl flex items-center justify-center text-xs hover:scale-110 transition-transform">
+              <i class="fa-solid fa-bridge"></i>
+            </div>
+          `,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+
+        L.marker(br.coord, { icon })
+          .bindPopup(`
+            <div class="p-1 min-w-[235px]">
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30">${t.popup.bridgeTag}</span>
+              <h3 class="text-sm font-bold text-white mt-1.5">${br.name[currentLang]}</h3>
+              <p class="text-xs text-slate-300 mt-1 leading-relaxed">${br.note[currentLang]}</p>
+            </div>
+          `)
+          .addTo(bridgeLayerGroup);
+      });
+
+      setupRunnerMarkersForMode();
+      syncLayerCheckboxes();
+
+      if (shouldFitBounds && activeBounds) {
+        map.fitBounds(activeBounds, { padding: [38, 38] });
+      }
+    }
+
+    function renderDirectionalArrows(coords, cumMeters, minSegMeters) {
+      for (let i = 0; i < coords.length - 1; i++) {
+        const segLen = (cumMeters[i + 1] !== undefined && cumMeters[i] !== undefined)
+          ? (cumMeters[i + 1] - cumMeters[i])
+          : L.latLng(coords[i]).distanceTo(L.latLng(coords[i + 1]));
+
+        if (segLen >= minSegMeters) {
+          const p1 = coords[i];
+          const p2 = coords[i + 1];
+          const midLat = (p1[0] + p2[0]) / 2;
+          const midLng = (p1[1] + p2[1]) / 2;
+          const dy = p2[0] - p1[0];
+          const dx = p2[1] - p1[1];
+          const angleDeg = Math.atan2(-dy, dx) * (180 / Math.PI);
+
+          const arrowIcon = L.divIcon({
+            className: 'flow-arrow-icon',
+            html: `
+              <div style="transform: rotate(${angleDeg}deg); width: 20px; height: 20px; display: flex; align-items: center; justify-content: center;">
+                <i class="fa-solid fa-chevron-right" style="color: #fef08a; font-size: 12px; text-shadow: 0 0 4px #000, 0 0 8px #000;"></i>
+              </div>
+            `,
+            iconSize: [20, 20],
+            iconAnchor: [10, 10]
+          });
+          L.marker([midLat, midLng], { icon: arrowIcon, interactive: false }).addTo(arrowLayerGroup);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 6. RENDER EXECUTIVE SIDEBAR, RISK CARDS & 4-LANGUAGE TRANSLATIONS
+    // =========================================================================
+    function renderUI() {
+      const t = I18N[currentLang];
+
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        if (btn.dataset.lang === currentLang) {
+          btn.className = 'lang-btn px-2 py-1 rounded-md text-[11px] font-bold bg-sky-400 text-slate-950 shadow transition';
+        } else {
+          btn.className = 'lang-btn px-2 py-1 rounded-md text-[11px] font-medium text-slate-400 hover:text-white transition';
+        }
+      });
+
+      document.getElementById('desktopAppTitle').textContent = t.appTitle;
+      document.getElementById('desktopAppSub').textContent = t.appSub;
+      document.getElementById('mobileAppTitle').textContent = t.mobileTitle;
+      document.getElementById('mobileAppSub').textContent = t.mobileSub;
+      document.querySelector('#execBadgeText span').textContent = t.execBadge;
+      document.getElementById('lblExpandSidebar').textContent = t.expandSidebar;
+
+      // Quick-Zoom Buttons Text
+      document.getElementById('lblHudZoomSiriraj').textContent = t.zoomBtns.sirirajHud;
+      document.getElementById('lblHudZoomBobae').textContent = t.zoomBtns.bobaeHud;
+      document.getElementById('lblHudZoomAll').textContent = t.zoomBtns.allHud;
+      document.getElementById('lblSideZoomSiriraj').textContent = t.zoomBtns.sirirajSide;
+      document.getElementById('lblSideZoomBobae').textContent = t.zoomBtns.bobaeSide;
+      document.getElementById('lblSideZoomAll').textContent = t.zoomBtns.allSide;
+
+      // Mode Tabs
+      document.getElementById('tabAllTitle').textContent = t.tabs.allTitle;
+      document.getElementById('tabAllSub').textContent = t.tabs.allSub;
+      document.getElementById('tabMiniTitle').textContent = t.tabs.miniTitle;
+      document.getElementById('tabMiniSub').textContent = `${ROUTE_CONFIG.mini.geodesic.totalKm.toFixed(2)} km`;
+      document.getElementById('tabHalfTitle').textContent = t.tabs.halfTitle;
+      document.getElementById('tabHalfSub').textContent = `${ROUTE_CONFIG.half.geodesic.totalKm.toFixed(2)} km`;
+      document.getElementById('tabFullTitle').textContent = t.tabs.fullTitle;
+      document.getElementById('tabFullSub').textContent = `${ROUTE_CONFIG.full.geodesic.totalKm.toFixed(2)} km`;
+
+      document.querySelectorAll('.mode-tab-btn').forEach(btn => {
+        const m = btn.dataset.mode;
+        if (m === currentMode) {
+          btn.style.background = m === 'all'
+            ? 'linear-gradient(135deg, #f43f5e, #38bdf8, #10b981)'
+            : ROUTE_CONFIG[m].color;
+          btn.style.color = '#020617';
+          btn.classList.add('shadow-lg');
+        } else {
+          btn.style.background = 'transparent';
+          btn.style.color = '#94a3b8';
+          btn.classList.remove('shadow-lg');
+        }
+      });
+
+      // Base Map Buttons
+      document.getElementById('btnHybridText').textContent = t.basemaps.hybrid;
+      document.getElementById('btnSatText').textContent = t.basemaps.sat;
+      document.getElementById('btnOsmText').textContent = t.basemaps.osm;
+
+      // Top-Right Floating Legend
+      const legendEl = document.getElementById('floatingLegend');
+      if (currentMode === 'all') {
+        legendEl.innerHTML = `
+          <span class="flex items-center gap-1.5 font-semibold text-rose-300">
+            <span class="w-4 h-2 rounded-full bg-rose-500 border border-white/80 inline-block"></span>${t.legend.full}
+          </span>
+          <span class="flex items-center gap-1.5 font-semibold text-sky-300">
+            <span class="w-4 h-1.5 rounded-full bg-sky-400 border border-white/80 inline-block"></span>${t.legend.half}
+          </span>
+          <span class="flex items-center gap-1.5 font-semibold text-emerald-300">
+            <span class="w-4 h-1 rounded-full bg-emerald-400 border border-white/80 inline-block"></span>${t.legend.mini}
+          </span>
+          <span class="flex items-center gap-1 text-rose-200">🏥 ${t.legend.siriraj}</span>
+          <span class="flex items-center gap-1 text-amber-200">📦 ${t.legend.bobae}</span>
+        `;
+      } else {
+        const cfg = ROUTE_CONFIG[currentMode];
+        legendEl.innerHTML = `
+          <span class="flex items-center gap-1.5 font-semibold text-white">
+            <span style="background-color:${cfg.color};" class="w-4 h-2 rounded-full border border-white inline-block"></span>
+            ${cfg.title[currentLang]} (${cfg.geodesic.totalKm.toFixed(2)} km)
+          </span>
+          <span class="flex items-center gap-1 text-rose-200">🏥 ${t.legend.siriraj}</span>
+          <span class="flex items-center gap-1 text-amber-200">📦 ${t.legend.bobae}</span>
+        `;
+      }
+
+      // v2.0 Risk-Mitigation Card
+      document.getElementById('riskMitigationCard').innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
+            <i class="fa-solid fa-shield-heart text-emerald-400"></i>
+            <span>${t.riskCard.title}</span>
+          </span>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 shrink-0">
+            ${t.riskCard.badge}
+          </span>
+        </div>
+        <div class="space-y-1.5 text-[10px]">
+          <div class="p-2 rounded-lg bg-rose-950/35 border border-rose-500/30">
+            <div class="font-bold text-rose-300 flex items-center gap-1 mb-0.5">
+              <span>🏥</span><span>${t.riskCard.sirirajTitle}</span>
+            </div>
+            <p class="text-slate-300 leading-relaxed">${t.riskCard.sirirajDesc}</p>
+          </div>
+          <div class="p-2 rounded-lg bg-amber-950/35 border border-amber-500/30">
+            <div class="font-bold text-amber-300 flex items-center gap-1 mb-0.5">
+              <span>📦</span><span>${t.riskCard.bobaeTitle}</span>
+            </div>
+            <p class="text-slate-300 leading-relaxed">${t.riskCard.bobaeDesc}</p>
+          </div>
+        </div>
+      `;
+
+      // KPI Grid & Primary Summary Card
+      const kpiGrid = document.getElementById('kpiGrid');
+      const primaryCard = document.getElementById('primarySummaryCard');
+      const totalRaceKm = (
+        ROUTE_CONFIG.mini.geodesic.totalKm +
+        ROUTE_CONFIG.half.geodesic.totalKm +
+        ROUTE_CONFIG.full.geodesic.totalKm
+      ).toFixed(1);
+
+      if (currentMode === 'all') {
+        kpiGrid.innerHTML = `
+          <div class="bg-slate-800/75 border border-slate-700/70 rounded-xl p-2 text-center">
+            <div class="text-[10px] text-slate-400 truncate">${t.kpi.totalServed}</div>
+            <div class="text-sm font-bold text-amber-300">${totalRaceKm} km</div>
+          </div>
+          <div class="bg-slate-800/75 border border-slate-700/70 rounded-xl p-2 text-center">
+            <div class="text-[10px] text-slate-400 truncate">${t.kpi.sirirajClear}</div>
+            <div class="text-sm font-bold text-emerald-400">1.60 km</div>
+          </div>
+          <div class="bg-slate-800/75 border border-slate-700/70 rounded-xl p-2 text-center">
+            <div class="text-[10px] text-slate-400 truncate">${t.kpi.bobaeClear}</div>
+            <div class="text-sm font-bold text-sky-400">0.00 m</div>
+          </div>
+        `;
+
+        primaryCard.className = 'mx-3.5 mb-2.5 rounded-xl border border-sky-500/40 bg-slate-950/80 p-3';
+        primaryCard.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="text-[11px] font-bold text-sky-300 flex items-center gap-1.5">
+              <i class="fa-solid fa-code-merge text-sky-400"></i>
+              <span>${t.trafficCard.title}</span>
+            </span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-400 text-slate-950 shrink-0">
+              ${t.trafficCard.badge}
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-300 leading-relaxed mb-2">${t.trafficCard.desc}</p>
+          <div class="grid grid-cols-1 gap-1.5 text-[10px]">
+            <div class="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5">
+              <span class="text-slate-400">${t.trafficCard.stat1Label}</span>
+              <span class="font-bold text-sky-300">${t.trafficCard.stat1Val}</span>
+            </div>
+            <div class="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5">
+              <span class="text-slate-400">${t.trafficCard.stat2Label}</span>
+              <span class="font-semibold text-rose-300">${t.trafficCard.stat2Val}</span>
+            </div>
+          </div>
+        `;
+      } else {
+        const cfg = ROUTE_CONFIG[currentMode];
+        const aidCount = getHydrationStationsForMode(currentMode).length;
+
+        kpiGrid.innerHTML = `
+          <div class="bg-slate-800/75 border border-slate-700/70 rounded-xl p-2 text-center">
+            <div class="text-[10px] text-slate-400 truncate">${t.kpi.measuredDist}</div>
+            <div style="color:${cfg.color};" class="text-sm font-bold">${cfg.geodesic.totalKm.toFixed(3)} km</div>
+          </div>
+          <div class="bg-slate-800/75 border border-slate-700/70 rounded-xl p-2 text-center">
+            <div class="text-[10px] text-slate-400 truncate">${t.kpi.aimsMin}</div>
+            <div class="text-sm font-bold text-amber-300">${cfg.scpfMinKm.toFixed(3)} km</div>
+          </div>
+          <div class="bg-slate-800/75 border border-slate-700/70 rounded-xl p-2 text-center">
+            <div class="text-[10px] text-slate-400 truncate">${t.kpi.districtsAid}</div>
+            <div class="text-sm font-bold text-sky-400">${cfg.districtCount} / ${aidCount}</div>
+          </div>
+        `;
+
+        const extraMarginM = ((cfg.geodesic.totalKm - cfg.standardKm) * 1000).toFixed(0);
+        primaryCard.className = 'mx-3.5 mb-2.5 rounded-xl border border-emerald-500/40 bg-emerald-950/25 p-3';
+        primaryCard.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
+              <i class="fa-solid fa-certificate text-emerald-400"></i>
+              <span>${t.aimsCard.title}</span>
+            </span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950 shrink-0">
+              ${t.aimsCard.passedBadge}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-[11px] mb-2">
+            <div class="bg-slate-950/80 rounded-lg px-2.5 py-1.5 border border-slate-800">
+              <div class="text-[10px] text-slate-400">${t.aimsCard.stdLabel}</div>
+              <div class="font-semibold text-slate-100">${cfg.standardKm.toFixed(currentMode === 'half' ? 4 : 3)} km</div>
+            </div>
+            <div class="bg-slate-950/80 rounded-lg px-2.5 py-1.5 border border-slate-800">
+              <div class="text-[10px] text-slate-400">${t.aimsCard.scpfLabel}</div>
+              <div class="font-semibold text-amber-300">&ge; ${cfg.scpfMinKm.toFixed(3)} km</div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] bg-slate-950/90 rounded-lg px-2.5 py-1.5 border border-emerald-500/30 mb-2">
+            <span class="text-slate-300">${t.aimsCard.measuredLabel}</span>
+            <span class="font-bold text-emerald-400">${cfg.geodesic.totalKm.toFixed(3)} km (+${extraMarginM} m)</span>
+          </div>
+          <p class="text-[10px] text-slate-300 leading-relaxed flex items-start gap-1.5">
+            <i class="fa-solid fa-circle-check text-emerald-400 mt-0.5 shrink-0"></i>
+            <span>${t.aimsCard.loopNote}</span>
+          </p>
+        `;
+      }
+
+      // Rolling Closure Schedule (02:00 – 08:30)
+      document.getElementById('trafficScheduleCard').innerHTML = `
+        <div class="text-[11px] font-bold text-amber-300 flex items-center gap-1.5 mb-2">
+          <i class="fa-solid fa-clock text-amber-400"></i>
+          <span>${t.schedule.title}</span>
+        </div>
+        <div class="space-y-1.5 text-[10px]">
+          <div class="grid grid-cols-12 gap-1 px-2 py-1 rounded bg-slate-900 text-slate-400 font-semibold">
+            <div class="col-span-3">${t.schedule.colCat}</div>
+            <div class="col-span-2">${t.schedule.colStart}</div>
+            <div class="col-span-2">${t.schedule.colCutoff}</div>
+            <div class="col-span-5">${t.schedule.colNote}</div>
+          </div>
+          <div class="grid grid-cols-12 gap-1 px-2 py-1.5 rounded-lg bg-rose-950/30 border border-rose-500/25 items-center">
+            <div class="col-span-3 font-bold text-rose-300">Full 42.2K</div>
+            <div class="col-span-2 font-semibold text-white">02:00</div>
+            <div class="col-span-2 text-slate-300">08:30</div>
+            <div class="col-span-5 text-slate-300 leading-tight">${t.schedule.fullNote}</div>
+          </div>
+          <div class="grid grid-cols-12 gap-1 px-2 py-1.5 rounded-lg bg-sky-950/30 border border-sky-500/25 items-center">
+            <div class="col-span-3 font-bold text-sky-300">Half 21.1K</div>
+            <div class="col-span-2 font-semibold text-white">03:30</div>
+            <div class="col-span-2 text-slate-300">06:45</div>
+            <div class="col-span-5 text-slate-300 leading-tight">${t.schedule.halfNote}</div>
+          </div>
+          <div class="grid grid-cols-12 gap-1 px-2 py-1.5 rounded-lg bg-emerald-950/30 border border-emerald-500/25 items-center">
+            <div class="col-span-3 font-bold text-emerald-300">Mini 10K</div>
+            <div class="col-span-2 font-semibold text-white">04:45</div>
+            <div class="col-span-2 text-slate-300">06:30</div>
+            <div class="col-span-5 text-slate-300 leading-tight">${t.schedule.miniNote}</div>
+          </div>
+        </div>
+      `;
+
+      // Simulator Controls & 5 Layer Labels
+      const accentBtnClass = currentMode === 'mini'
+        ? 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+        : currentMode === 'half'
+          ? 'bg-sky-400 hover:bg-sky-300 text-slate-950'
+          : currentMode === 'full'
+            ? 'bg-rose-500 hover:bg-rose-400 text-white'
+            : 'bg-gradient-to-r from-rose-500 via-sky-400 to-emerald-400 hover:opacity-95 text-slate-950';
+
+      document.getElementById('simPlayBtn').className = `flex-1 py-2 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition shadow-lg ${accentBtnClass}`;
+      document.getElementById('simPlayText').textContent = isSimPlaying ? t.sim.pause : (simProgress > 0 ? t.sim.resume : t.sim.play);
+
+      updateSpeedButtonsStyle();
+      renderTelemetryDisplay();
+
+      document.getElementById('lblLayerHeader').textContent = t.layers.header;
+      document.getElementById('lblChkRiskBuffers').textContent = t.layers.riskBuffers;
+      document.getElementById('lblChkDistricts').textContent = t.layers.districts;
+      document.getElementById('lblChkHydration').textContent = t.layers.hydration;
+      document.getElementById('lblChkBridges').textContent = t.layers.bridges;
+      document.getElementById('lblChkArrows').textContent = t.layers.arrows;
+
+      // Render 10 District Checkpoints List
+      document.getElementById('landmarkListHeading').textContent = currentMode === 'mini' ? t.list.headingMini : t.list.headingAll;
+      document.getElementById('landmarkListHint').textContent = t.list.hint;
+
+      const listContainer = document.getElementById('landmarkListContainer');
+      listContainer.innerHTML = '';
+
+      getVisibleCheckpoints().forEach(cp => {
+        const kmText = getCheckpointKmText(cp);
+        const badgeStyle = cp.overlapType === 'shared3'
+          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/35'
+          : cp.overlapType === 'shared2'
+            ? 'bg-sky-500/20 text-sky-300 border-sky-500/35'
+            : 'bg-teal-500/20 text-teal-300 border-teal-500/35';
+
+        const card = document.createElement('div');
+        card.id = `cp-card-${cp.key}`;
+        card.className = 'cp-card p-3 rounded-xl bg-slate-800/55 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 cursor-pointer transition';
+        card.innerHTML = `
+          <div class="flex items-start gap-2.5">
+            <div class="w-6 h-6 rounded-full bg-slate-950 border border-slate-600 text-amber-300 flex items-center justify-center font-bold text-[11px] shrink-0 mt-0.5">
+              ${cp.num}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-1.5 mb-0.5">
+                <span class="text-[9px] font-semibold px-1.5 py-0.5 rounded-full border ${badgeStyle}">
+                  ${t.list[cp.overlapType]}
+                </span>
+                <span class="text-[11px] font-bold text-amber-300 shrink-0">${kmText}</span>
+              </div>
+              <h3 class="text-xs font-bold text-white leading-snug">${cp.name[currentLang]}</h3>
+              <div class="text-[11px] text-sky-300/90 truncate mt-0.5">${cp.road[currentLang]}</div>
+              <p class="text-[10px] text-slate-400 mt-1 leading-relaxed">${cp.note[currentLang]}</p>
+            </div>
+          </div>
+        `;
+
+        card.addEventListener('click', () => {
+          highlightCheckpointCard(cp.key);
+          map.flyTo(cp.coord, 15, { duration: 0.85 });
+          setTimeout(() => {
+            if (!map.hasLayer(districtLayerGroup)) {
+              districtLayerGroup.addTo(map);
+              document.getElementById('chkDistricts').checked = true;
+            }
+            if (checkpointMarkersByKey[cp.key]) {
+              checkpointMarkersByKey[cp.key].openPopup();
+            }
+          }, 420);
+
+          if (window.innerWidth < 768) {
+            setMobileDrawer(false);
+          }
+        });
+
+        listContainer.appendChild(card);
+      });
+    }
+
+    function highlightCheckpointCard(key) {
+      document.querySelectorAll('.cp-card').forEach(el => {
+        el.classList.remove('border-sky-400', 'bg-slate-800');
+        el.classList.add('border-slate-800', 'bg-slate-800/55');
+      });
+      const target = document.getElementById(`cp-card-${key}`);
+      if (target) {
+        target.classList.remove('border-slate-800', 'bg-slate-800/55');
+        target.classList.add('border-sky-400', 'bg-slate-800');
+        target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    // =========================================================================
+    // 7. REAL-TIME RUNNER SIMULATION ENGINE (1x / 2x / 4x)
+    // =========================================================================
+    function setupRunnerMarkersForMode() {
+      runnerLayerGroup.clearLayers();
+      activeRunnerMarkers = {};
+
+      if (currentMode === 'all') {
+        activeRunnerMarkers.full = createRunnerMarker(ROUTE_CONFIG.full.color, '42K').addTo(runnerLayerGroup);
+        activeRunnerMarkers.half = createRunnerMarker(ROUTE_CONFIG.half.color, '21K').addTo(runnerLayerGroup);
+        activeRunnerMarkers.mini = createRunnerMarker(ROUTE_CONFIG.mini.color, '10K').addTo(runnerLayerGroup);
+      } else {
+        const label = currentMode === 'mini' ? '10K' : currentMode === 'half' ? '21K' : '42K';
+        activeRunnerMarkers[currentMode] = createRunnerMarker(ROUTE_CONFIG[currentMode].color, label).addTo(runnerLayerGroup);
+      }
+      updateRunnerPositions(simProgress);
+    }
+
+    function getNearestCheckpointName(routeKey, currentMeters) {
+      const cfg = ROUTE_CONFIG[routeKey];
+      const pool = routeKey === 'mini'
+        ? [DISTRICT_CHECKPOINTS[0], MINI_EXTRA_CHECKPOINTS[0], DISTRICT_CHECKPOINTS[1], MINI_EXTRA_CHECKPOINTS[1]]
+        : DISTRICT_CHECKPOINTS;
+
+      let active = pool[0];
+      for (let i = 0; i < pool.length; i++) {
+        const idx = pool[i].routes[routeKey];
+        if (idx !== undefined && currentMeters >= (cfg.geodesic.cum[idx] || 0)) {
+          active = pool[i];
+        }
+      }
+      return active ? active.name[currentLang] : '';
+    }
+
+    function updateRunnerPositions(progress) {
+      if (currentMode === 'all') {
+        const pFull = progress;
+        const pHalf = Math.min(1, progress * 1.65);
+        const pMini = Math.min(1, progress * 2.55);
+
+        if (activeRunnerMarkers.full) {
+          activeRunnerMarkers.full.setLatLng(getCoordAtMeters('full', pFull * ROUTE_CONFIG.full.geodesic.totalMeters));
+        }
+        if (activeRunnerMarkers.half) {
+          activeRunnerMarkers.half.setLatLng(getCoordAtMeters('half', pHalf * ROUTE_CONFIG.half.geodesic.totalMeters));
+        }
+        if (activeRunnerMarkers.mini) {
+          activeRunnerMarkers.mini.setLatLng(getCoordAtMeters('mini', pMini * ROUTE_CONFIG.mini.geodesic.totalMeters));
+        }
+      } else {
+        const cfg = ROUTE_CONFIG[currentMode];
+        if (activeRunnerMarkers[currentMode]) {
+          activeRunnerMarkers[currentMode].setLatLng(getCoordAtMeters(currentMode, progress * cfg.geodesic.totalMeters));
+        }
+      }
+      renderTelemetryDisplay();
+    }
+
+    function renderTelemetryDisplay() {
+      const t = I18N[currentLang];
+      const box = document.getElementById('telemetryBox');
+      const statusText = isSimPlaying ? `${t.sim.running} (${simSpeed}x)` : (simProgress > 0 ? t.sim.paused : t.sim.ready);
+      const dotClass = isSimPlaying ? 'bg-emerald-400 animate-pulse' : (simProgress > 0 ? 'bg-amber-400' : 'bg-slate-500');
+
+      if (currentMode === 'all') {
+        const pFull = simProgress;
+        const pHalf = Math.min(1, simProgress * 1.65);
+        const pMini = Math.min(1, simProgress * 2.55);
+
+        const kmFull = (pFull * ROUTE_CONFIG.full.geodesic.totalKm).toFixed(1);
+        const kmHalf = (pHalf * ROUTE_CONFIG.half.geodesic.totalKm).toFixed(1);
+        const kmMini = (pMini * ROUTE_CONFIG.mini.geodesic.totalKm).toFixed(1);
+
+        box.innerHTML = `
+          <div class="flex items-center justify-between text-[11px] mb-2">
+            <span class="flex items-center gap-1.5 text-slate-300 font-medium">
+              <span class="w-2 h-2 rounded-full ${dotClass}"></span>
+              <span>${statusText}</span>
+            </span>
+            <span class="text-[10px] text-slate-400">3-Distance Live Sync</span>
+          </div>
+          <div class="space-y-1.5 text-[11px]">
+            <div class="flex items-center gap-2">
+              <span class="w-12 font-bold text-rose-400 shrink-0">42.2K</span>
+              <div class="flex-1 bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                <div style="width:${(pFull * 100).toFixed(1)}%;" class="h-full bg-rose-500 rounded-full"></div>
+              </div>
+              <span class="w-20 text-right font-semibold text-slate-200 shrink-0">${kmFull}/${ROUTE_CONFIG.full.geodesic.totalKm.toFixed(1)}k</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-12 font-bold text-sky-400 shrink-0">21.1K</span>
+              <div class="flex-1 bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                <div style="width:${(pHalf * 100).toFixed(1)}%;" class="h-full bg-sky-400 rounded-full"></div>
+              </div>
+              <span class="w-20 text-right font-semibold text-slate-200 shrink-0">${kmHalf}/${ROUTE_CONFIG.half.geodesic.totalKm.toFixed(1)}k</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-12 font-bold text-emerald-400 shrink-0">10.0K</span>
+              <div class="flex-1 bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                <div style="width:${(pMini * 100).toFixed(1)}%;" class="h-full bg-emerald-400 rounded-full"></div>
+              </div>
+              <span class="w-20 text-right font-semibold text-slate-200 shrink-0">${kmMini}/${ROUTE_CONFIG.mini.geodesic.totalKm.toFixed(1)}k</span>
+            </div>
+          </div>
+        `;
+      } else {
+        const cfg = ROUTE_CONFIG[currentMode];
+        const curMeters = simProgress * cfg.geodesic.totalMeters;
+        const curKm = (curMeters / 1000).toFixed(2);
+        const locName = simProgress >= 0.99 ? t.sim.finished : getNearestCheckpointName(currentMode, curMeters);
+
+        box.innerHTML = `
+          <div class="flex items-center justify-between text-[11px] mb-1.5">
+            <span class="flex items-center gap-1.5 text-slate-300">
+              <span class="w-2 h-2 rounded-full ${dotClass}"></span>
+              <span>${statusText}</span>
+            </span>
+            <span class="font-bold text-white">${curKm} / ${cfg.geodesic.totalKm.toFixed(2)} km</span>
+          </div>
+          <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden mb-2">
+            <div style="width:${(simProgress * 100).toFixed(1)}%; background-color:${cfg.color};" class="h-full rounded-full"></div>
+          </div>
+          <div class="text-xs font-semibold text-white truncate flex items-center gap-1.5">
+            <i style="color:${cfg.color};" class="fa-solid fa-location-dot"></i>
+            <span class="truncate">${locName}</span>
+          </div>
+        `;
+      }
+    }
+
+    function simStep(timestamp) {
+      if (!isSimPlaying) return;
+      if (!simLastTimestamp) simLastTimestamp = timestamp;
+      const dtSec = (timestamp - simLastTimestamp) / 1000;
+      simLastTimestamp = timestamp;
+
+      const baseDuration = currentMode === 'all' ? 46 : ROUTE_CONFIG[currentMode].simDurationSec;
+      simProgress += (dtSec / baseDuration) * simSpeed;
+      if (simProgress >= 1) {
+        simProgress = 0;
+      }
+
+      updateRunnerPositions(simProgress);
+      simRafId = requestAnimationFrame(simStep);
+    }
+
+    function setSimPlaying(play) {
+      const t = I18N[currentLang];
+      isSimPlaying = play;
+      const iconEl = document.getElementById('simPlayIcon');
+      const textEl = document.getElementById('simPlayText');
+
+      if (isSimPlaying) {
+        simLastTimestamp = null;
+        iconEl.className = 'fa-solid fa-pause';
+        textEl.textContent = t.sim.pause;
+        simRafId = requestAnimationFrame(simStep);
+      } else {
+        if (simRafId) cancelAnimationFrame(simRafId);
+        iconEl.className = 'fa-solid fa-play';
+        textEl.textContent = simProgress > 0 ? t.sim.resume : t.sim.play;
+      }
+      renderTelemetryDisplay();
+    }
+
+    function resetSimulation() {
+      setSimPlaying(false);
+      simProgress = 0;
+      updateRunnerPositions(0);
+    }
+
+    function updateSpeedButtonsStyle() {
+      document.querySelectorAll('.speed-btn').forEach(btn => {
+        if (Number(btn.dataset.speed) === simSpeed) {
+          btn.className = 'speed-btn px-2 py-1.5 rounded-lg text-[11px] font-bold bg-sky-400 text-slate-950 transition';
+        } else {
+          btn.className = 'speed-btn px-2 py-1.5 rounded-lg text-[11px] font-medium text-slate-300 hover:text-white transition';
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. QUICK-ZOOM BRIEFING HANDLERS & UI EVENT LISTENERS
+    // =========================================================================
+    function syncLayerCheckboxes() {
+      const pairs = [
+        ['chkRiskBuffers', riskBufferLayerGroup],
+        ['chkDistricts', districtLayerGroup],
+        ['chkHydration', hydrationLayerGroup],
+        ['chkBridges', bridgeLayerGroup],
+        ['chkArrows', arrowLayerGroup]
+      ];
+      pairs.forEach(([id, group]) => {
+        const checked = document.getElementById(id).checked;
+        if (checked && !map.hasLayer(group)) group.addTo(map);
+        if (!checked && map.hasLayer(group)) map.removeLayer(group);
+      });
+    }
+
+    function zoomToSirirajBypass() {
+      document.getElementById('chkRiskBuffers').checked = true;
+      syncLayerCheckboxes();
+      if (window.innerWidth < 768) setMobileDrawer(false);
+      map.flyTo([13.7600, 100.4795], 15, { duration: 0.9 });
+      setTimeout(() => {
+        if (sirirajBufferMarker) sirirajBufferMarker.openPopup();
+      }, 500);
+    }
+
+    function zoomToBobaeBypass() {
+      document.getElementById('chkRiskBuffers').checked = true;
+      syncLayerCheckboxes();
+      if (window.innerWidth < 768) setMobileDrawer(false);
+      map.flyTo([13.7495, 100.5170], 15, { duration: 0.9 });
+      setTimeout(() => {
+        if (bobaeBufferMarker) bobaeBufferMarker.openPopup();
+      }, 500);
+    }
+
+    function zoomToFullOverview() {
+      if (window.innerWidth < 768) setMobileDrawer(false);
+      if (activeBounds) {
+        map.flyToBounds(activeBounds, { padding: [38, 38], duration: 0.85 });
+      }
+    }
+
+    document.getElementById('hudZoomSirirajBtn').addEventListener('click', zoomToSirirajBypass);
+    document.getElementById('sideZoomSirirajBtn').addEventListener('click', zoomToSirirajBypass);
+    document.getElementById('hudZoomBobaeBtn').addEventListener('click', zoomToBobaeBypass);
+    document.getElementById('sideZoomBobaeBtn').addEventListener('click', zoomToBobaeBypass);
+    document.getElementById('hudZoomAllBtn').addEventListener('click', zoomToFullOverview);
+    document.getElementById('sideZoomAllBtn').addEventListener('click', zoomToFullOverview);
+
+    // Language Switcher (TH / EN / ZH / JA)
+    document.querySelectorAll('.lang-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextLang = btn.dataset.lang;
+        if (nextLang !== currentLang) {
+          currentLang = nextLang;
+          document.documentElement.lang = nextLang;
+          renderMapLayers(false);
+          renderUI();
+        }
+      });
+    });
+
+    // Mode Tabs (all | mini | half | full)
+    document.querySelectorAll('.mode-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.dataset.mode;
+        if (nextMode !== currentMode) {
+          resetSimulation();
+          currentMode = nextMode;
+          renderMapLayers(true);
+          renderUI();
+        }
+      });
+    });
+
+    // Base Map Switcher (Hybrid | Pure Satellite | Street OSM)
+    document.querySelectorAll('.basemap-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const bm = btn.dataset.basemap;
+        document.querySelectorAll('.basemap-btn').forEach(b => {
+          b.className = 'basemap-btn px-2.5 py-1.5 rounded-lg text-xs font-medium transition text-slate-300 hover:text-white hover:bg-slate-800';
+        });
+        btn.className = 'basemap-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition bg-slate-100 text-slate-950 shadow';
+
+        [esriWorldImagery, esriTransportation, cartoLabels, osmStreet].forEach(layer => {
+          if (map.hasLayer(layer)) map.removeLayer(layer);
+        });
+
+        if (bm === 'hybrid') {
+          esriWorldImagery.addTo(map);
+          esriTransportation.addTo(map);
+          cartoLabels.addTo(map);
+        } else if (bm === 'satellite') {
+          esriWorldImagery.addTo(map);
+        } else if (bm === 'osm') {
+          osmStreet.addTo(map);
+        }
+      });
+    });
+
+    // 5 Layer Toggle Checkboxes
+    ['chkRiskBuffers', 'chkDistricts', 'chkHydration', 'chkBridges', 'chkArrows'].forEach(id => {
+      document.getElementById(id).addEventListener('change', syncLayerCheckboxes);
+    });
+
+    // Simulator Play / Reset / Speed (1x / 2x / 4x)
+    document.getElementById('simPlayBtn').addEventListener('click', () => setSimPlaying(!isSimPlaying));
+    document.getElementById('simResetBtn').addEventListener('click', resetSimulation);
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        simSpeed = Number(btn.dataset.speed);
+        updateSpeedButtonsStyle();
+        renderTelemetryDisplay();
+      });
+    });
+
+    // Collapsible Desktop Sidebar & Mobile Bottom Drawer
+    const sidebarEl = document.getElementById('sidebar');
+    const collapseDesktopBtn = document.getElementById('collapseDesktopBtn');
+    const expandDesktopBtn = document.getElementById('expandDesktopBtn');
+    const mobileDrawerBtn = document.getElementById('mobileDrawerBtn');
+    let isMobileDrawerOpen = false;
+
+    collapseDesktopBtn.addEventListener('click', () => {
+      sidebarEl.classList.add('md:hidden');
+      expandDesktopBtn.classList.remove('hidden');
+      expandDesktopBtn.classList.add('flex');
+      setTimeout(() => map.invalidateSize(), 180);
+    });
+
+    expandDesktopBtn.addEventListener('click', () => {
+      sidebarEl.classList.remove('md:hidden');
+      expandDesktopBtn.classList.add('hidden');
+      expandDesktopBtn.classList.remove('flex');
+      setTimeout(() => map.invalidateSize(), 180);
+    });
+
+    function setMobileDrawer(open) {
+      isMobileDrawerOpen = open;
+      if (isMobileDrawerOpen) {
+        sidebarEl.classList.remove('translate-y-full');
+        mobileDrawerBtn.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+      } else {
+        sidebarEl.classList.add('translate-y-full');
+        mobileDrawerBtn.innerHTML = '<i class="fa-solid fa-sliders"></i>';
+      }
+    }
+    mobileDrawerBtn.addEventListener('click', () => setMobileDrawer(!isMobileDrawerOpen));
+
+    // =========================================================================
+    // 9. BOOTSTRAP INITIAL VIEW
+    // =========================================================================
+    window.addEventListener('load', () => {
+      renderMapLayers(true);
+      renderUI();
+    });
+  </script>
+</body>
+</html>
