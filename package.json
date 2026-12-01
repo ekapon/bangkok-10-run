@@ -1,0 +1,13 @@
+{
+  "name": "bangkok-10-run",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "record-demo": "node record-demo.mjs",
+    "postinstall": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "playwright": "^1.49.0"
+  }
+}

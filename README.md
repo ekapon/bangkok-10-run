@@ -45,7 +45,10 @@ Static, zero-build layout tuned for GitHub Pages and local file review:
 ```text
 bangkok-10-run/
 ├── index.html          # Current prototype (v2.0.4) — open this locally or on Pages
-├── README.MD           # Project context, constraints, and run instructions
+├── README.md           # Project context, constraints, and run instructions
+├── record-demo.mjs     # Optional: scripted UI walkthrough + screen recording (Playwright)
+├── record-demo.spec.js # Same flow via `npx playwright test`
+├── package.json        # Dev-only; main app still needs no build
 ├── .nojekyll           # Lets GitHub Pages serve the site without Jekyll processing
 ├── versions/           # Optional frozen HTML snapshots before the next major iteration
 └── .gitignore
@@ -63,6 +66,16 @@ Built intentionally as a lightweight, zero-dependency static file for instant sh
 * **Map Tiles:** Free public tile services (Esri, CartoDB, OpenStreetMap) — **no API keys or build steps required**
 
 To run locally, simply clone this repository and open `index.html` in any modern web browser.
+
+### Optional: record a stakeholder demo (Playwright)
+
+For a repeatable screen capture (1280×720, Chromium), install dev dependencies and run the script. **Recorded `.webm` files stay local** (`recordings/` is gitignored).
+
+```bash
+npm install
+npm run record-demo
+ls -lt recordings/*.webm
+```
 
 ---
 
